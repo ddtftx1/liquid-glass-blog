@@ -8,6 +8,10 @@ liquid-glass-blog/
 ├─ post.html                  文章详情页（?slug=xxx）
 ├─ about.html                 关于页
 ├─ 404.html                   404 页（找不到这一页）
+├─ archive.html               归档页（按年）
+├─ tags.html                  标签页
+├─ talks.html                 说说页
+├─ friends.html               友链页
 ├─ package.json
 ├─ vite.config.ts             多页面入口 + API 代理 local 开发
 ├─ tsconfig.json
@@ -22,7 +26,9 @@ liquid-glass-blog/
 │  └─ api/wallpaper.ts        Cloudflare Pages Function 入口 → 调 api/wallpaper.ts
 │
 ├─ content/
-│  └─ posts/                  文章源文件（Markdown + front-matter）
+│  ├─ posts/                  文章源文件（Markdown + front-matter）
+│  ├─ talks.json              说说（短动态）
+│  └─ friends.json            友链清单
 │     ├─ 2026-12-24-yu-pian-ji.md
 │     ├─ 2026-12-18-zao-chen-de-cha.md
 │     └─ 2026-12-10-yi-ge-ren-de-shu-fang.md
@@ -33,6 +39,7 @@ liquid-glass-blog/
 │
 ├─ public/
 │  ├─ favicon.svg
+│  ├─ theme-boot.js           首屏深浅主题（防闪烁）
 │  ├─ _headers                Cloudflare Pages 的缓存 / 安全头
 │  ├─ wallpapers/             本地兜底壁纸（矢量 svg，体积小、离线可用）
 │  │  ├─ default-01.svg
@@ -50,6 +57,7 @@ liquid-glass-blog/
 │  ├─ post.ts                 文章页入口：渲染正文、上一篇/下一篇、挂载 Artalk
 │  ├─ about.ts
 │  ├─ notfound.ts             404 页入口脚本
+│  ├─ archive.ts / tags.ts / talks.ts / friends.ts   内页入口
 │  ├─ generated/
 │  │  └─ posts.json           构建产物（不入库，.gitignore）
 │  ├─ data/
@@ -62,6 +70,11 @@ liquid-glass-blog/
 │  │  │  ├─ remote.ts         remote adapter（统一走后端 /api/wallpaper）
 │  │  │  └─ preload.ts        Image.decode() 预加载，超时即回退
 │  │  ├─ comments.ts          Artalk.init 封装（读取 data/site.ts）
+│  │  ├─ boot.ts              各页共用启动（主题+搜索+壁纸+页脚统计）
+│  │  ├─ theme.ts             深浅主题切换
+│  │  ├─ search.ts            命令面板搜索（Ctrl/⌘+K、/）
+│  │  ├─ post-extras.ts       目录/进度条/灯箱/代码复制
+│  │  ├─ site-stats.ts        页脚字数统计
 │  │  ├─ comment-limits.ts    评论区前端限制：字数上下限 + 链接数提示
 │  │  ├─ overscroll.ts        顶部下拉锁越界回弹
 │  │  ├─ shell.ts             导航高亮、dock 显隐

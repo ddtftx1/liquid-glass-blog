@@ -2,6 +2,7 @@
 // 运行：npm run content（dev/build 会自动先跑）
 
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { marked } from "marked";
@@ -73,6 +74,10 @@ async function writeSitemap(posts) {
     { loc: `${siteUrl}/`, lastmod: posts[0]?.date },
     ...posts.map((p) => ({ loc: postLink(p.slug), lastmod: p.date })),
     { loc: `${siteUrl}/about.html` },
+    { loc: `${siteUrl}/archive.html` },
+    { loc: `${siteUrl}/tags.html` },
+    { loc: `${siteUrl}/talks.html` },
+    { loc: `${siteUrl}/friends.html` },
   ];
 
   const body = urls
@@ -176,6 +181,67 @@ function slugFromFilename(filename) {
     .toLowerCase();
 }
 
+/** 文章源文件的 git 历史：改了几次、第一次 / 最后一次是哪天（没有 git 就返回 null） */
+function gitHistory(relFile) {
+  try {
+    const out = execFileSync("git", ["log", "--format=%cs", "--", relFile], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    const dates = out
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!dates.length) return null;
+    return { commits: dates.length, first: dates[dates.length - 1], last: dates[0] };
+  } catch {
+    return null;
+  }
+}
+
+/** 说说：content/talks.json → src/generated/talks.json（text 用 marked 转 html） */
+async function buildTalks() {
+  let raw = [];
+  try {
+    raw = JSON.parse(await readFile(path.join(root, "content", "talks.json"), "utf8"));
+  } catch {
+    raw = [];
+  }
+  const talks = [];
+  for (const row of Array.isArray(raw) ? raw : []) {
+    const text = String(row?.text ?? "").trim();
+    if (!text) continue;
+    const html = String(marked.parse(text)).replace(
+      /<a href="(https?:\/\/[^"]+)"/g,
+      '<a href="$1" target="_blank" rel="noopener noreferrer"',
+    );
+    talks.push({ date: String(row.date ?? "").trim(), tags: toTags(row.tags), html, text });
+  }
+  talks.sort((a, b) => b.date.localeCompare(a.date));
+  await writeFile(path.join(outDir, "talks.json"), `${JSON.stringify({ talks }, null, 2)}\n`, "utf8");
+  return talks;
+}
+
+/** 友链：content/friends.json → src/generated/friends.json */
+async function buildFriends() {
+  let raw = [];
+  try {
+    raw = JSON.parse(await readFile(path.join(root, "content", "friends.json"), "utf8"));
+  } catch {
+    raw = [];
+  }
+  const friends = [];
+  for (const row of Array.isArray(raw) ? raw : []) {
+    const name = String(row?.name ?? "").trim();
+    const url = String(row?.url ?? "").trim();
+    if (!name || !/^https?:\/\//i.test(url)) continue;
+    friends.push({ name, url, desc: String(row?.desc ?? "").trim() });
+  }
+  await writeFile(path.join(outDir, "friends.json"), `${JSON.stringify({ friends }, null, 2)}\n`, "utf8");
+  return friends;
+}
+
 async function build() {
   let files = [];
   try {
@@ -226,10 +292,13 @@ async function build() {
       summary,
       tags: toTags(data.tags),
       html,
+      plain: plain.slice(0, 5000),
       readingMinutes: Math.max(1, Math.round(words / 320)),
       words,
     };
     if (data.updated) post.updated = String(data.updated).trim();
+    const history = gitHistory(path.join("content", "posts", filename));
+    if (history) post.history = history;
 
     posts.push(post);
   }
@@ -248,6 +317,9 @@ async function build() {
   await mkdir(outDir, { recursive: true });
   await writeFile(outFile, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
   console.log(`[content] ${posts.length} 篇文章 → src/generated/posts.json`);
+
+  const [talks, friends] = await Promise.all([buildTalks(), buildFriends()]);
+  console.log(`[content] ${talks.length} 条说说 / ${friends.length} 个友链 → src/generated/`);
 
   await mkdir(publicDir, { recursive: true });
   await writeFeed(posts);

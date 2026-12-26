@@ -17,8 +17,13 @@
     <a class="nav__brand" href="/">拾笺</a>
     <nav class="nav__links" aria-label="主导航">
       <a href="/" aria-current="page">文章</a>
+      <a href="/archive.html">归档</a>
+      <a href="/tags.html">标签</a>
+      <a href="/talks.html">说说</a>
+      <a href="/friends.html">友链</a>
       <a href="/about.html">关于</a>
     </nav>
+    <button class="nav__theme" type="button" data-theme-toggle aria-label="切换深浅色">暗</button>
   </header>
 
   <!-- L1/L2 主内容 -->
@@ -40,6 +45,7 @@
   <nav class="dock panel panel--pill" aria-label="快捷操作">
     <a class="dock__item" href="#top" aria-label="回到顶部">↑</a>
     <a class="dock__item" href="#comments" aria-label="跳到评论">评</a>
+    <button class="dock__item dock__item--text" data-search-open aria-label="搜索文章">搜</button>
     <button class="dock__item dock__item--text" data-wallpaper-open aria-label="切换壁纸">壁纸</button>
   </nav>
 

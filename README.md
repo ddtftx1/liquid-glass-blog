@@ -7,7 +7,9 @@
 
 ## 功能
 
-- **多页入口**：`index.html` / `post.html?slug=xxx` / `about.html` / `404.html`，纯静态托管零配置
+- **多页入口**：`index.html` / `post.html?slug=xxx` / `archive.html` / `tags.html` / `talks.html` / `friends.html` / `about.html` / `404.html`，纯静态托管零配置
+- **阅读体验**：深浅色双主题（首次跟随系统、切换后记住）、命令面板搜索（Ctrl/⌘+K 或 `/`）、本页目录、阅读进度条、图片灯箱、代码块复制
+- **其它页面**：归档（按年）、标签、说说（`content/talks.json`）、友链（`content/friends.json`）；文章页显示 git 修改次数；页脚累计字数（见 `docs/08-merge-plan.md`）
 - **Liquid Glass 三层 UI**：壁纸层 L3、离散玻璃面板 L2（每页 ≤ 6 桌面 / ≤ 4 移动）、内容层 L1；支持 `backdrop-filter` 降级与 `prefers-reduced-transparency`
 - **字体自托管**：Noto Serif / Sans SC 子集（`public/fonts/*.woff2`，约 0.6 MB + 0.8 MB），不依赖外网字体 CDN；缺字回退系统字体，文章用字变多时 `npm run fonts` 重新裁
 - **订阅 / SEO**：构建时生成 `feed.xml`（RSS 2.0）、`sitemap.xml`、`robots.txt`（绝对地址由 `SITE_URL` 决定）
@@ -65,14 +67,18 @@ tags: [读书, 书房]
 ## 目录结构
 
 ```
-├─ index.html / post.html / about.html / 404.html   四个页面入口
+├─ index.html / post.html / about.html / 404.html   主入口
+├─ archive.html / tags.html / talks.html / friends.html  归档 / 标签 / 说说 / 友链
 ├─ api/wallpaper.ts                      壁纸多源代理（Vercel / Cloudflare Pages 共用的处理器）
 ├─ functions/api/wallpaper.ts            Cloudflare Pages Function 入口 → 调 api/wallpaper.ts
 ├─ content/posts/*.md                    文章源文件
+├─ content/talks.json                    说说（短动态）
+├─ content/friends.json                  友链清单
 ├─ scripts/build-content.mjs             Markdown → posts.json + feed/sitemap/robots
 ├─ scripts/build-fonts.mjs               中文字体子集裁剪 → public/fonts/*.woff2
 ├─ public/
 │  ├─ favicon.svg
+│  ├─ theme-boot.js                      首屏深浅主题（防闪烁）
 │  ├─ _headers                           Cloudflare Pages 的缓存 / 安全头
 │  ├─ feed.xml / sitemap.xml / robots.txt  构建期生成（build-content.mjs）
 │  ├─ fonts/noto-{serif,sans}-sc-subset.woff2
@@ -80,12 +86,14 @@ tags: [读书, 书房]
 │  └─ vendor/artalk/Artalk.{js,css}      自托管 Artalk 2.11.0 客户端
 ├─ src/
 │  ├─ main.ts / post.ts / about.ts / notfound.ts   页面入口脚本
+│  ├─ archive.ts / tags.ts / talks.ts / friends.ts  归档 / 标签 / 说说 / 友链入口
 │  ├─ data/site.ts                       站点名、评论地址、壁纸源清单
 │  ├─ lib/wallpaper/{index,local,remote,preload,meta,types}.ts
 │  ├─ lib/{comments,comment-limits,shell,posts,dom,overscroll,wallpaper-ui}.ts
+│  ├─ lib/{boot,theme,search,post-extras,site-stats}.ts   主题 / 命令面板搜索 / 文章增强 / 页脚统计
 │  └─ styles/{fonts,tokens,base,wallpaper,glass,layout,post,artalk-override}.css
 ├─ artalk/{.env.example,docker-compose.yml}
-├─ docs/                                 设计规格（01~07）
+├─ docs/                                 设计规格（01~08）
 └─ vercel.json
 ```
 
@@ -185,6 +193,7 @@ npx wrangler pages deploy dist --project-name 1 --branch main   # 需要 CLOUDFL
 | [docs/05-wallpaper.md](docs/05-wallpaper.md) | 壁纸 adapter 设计、接口契约、SFW 规则 |
 | [docs/06-deploy.md](docs/06-deploy.md) | 部署步骤与风险点 |
 | [docs/07-no-ppt.md](docs/07-no-ppt.md) | 如何避免 PPT 感（黑白清单） |
+| [docs/08-merge-plan.md](docs/08-merge-plan.md) | 功能合并方案（参照 upxuu / moyingyilang） |
 
 ## 维护
 

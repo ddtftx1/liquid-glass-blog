@@ -67,3 +67,11 @@
   }
   .panel::before, .panel::after { display: none; }
 }
+
+/* 浅色主题的玻璃高光 / 暗带弱一点，不然纸白上会脏 */
+html[data-theme="light"] .panel::before {
+  background: radial-gradient(120% 60% at 50% -10%, rgba(255,255,255,.55), rgba(255,255,255,0) 60%);
+}
+html[data-theme="light"] .panel::after {
+  background: linear-gradient(180deg, rgba(0,0,0,0) 78%, rgba(90,60,30,.06) 100%);
+}

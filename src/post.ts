@@ -9,10 +9,9 @@ import "./styles/artalk-override.css";
 
 import { escapeHtml } from "./lib/dom";
 import { mountComments } from "./lib/comments";
+import { initPostExtras } from "./lib/post-extras";
 import { posts, postUrl, type Post } from "./lib/posts";
-import { initShell } from "./lib/shell";
-import { initWallpaperUi } from "./lib/wallpaper-ui";
-import { applyWallpaper } from "./lib/wallpaper/index";
+import { initCommon } from "./lib/boot";
 
 const head = document.getElementById("post-head");
 const body = document.getElementById("post-body");
@@ -27,10 +26,14 @@ function renderHead(post: Post): void {
   const tags = post.tags.length
     ? `<ul class="tags">${post.tags.map((t) => `<li class="tag">${escapeHtml(t)}</li>`).join("")}</ul>`
     : "";
+  const history = post.history
+    ? `<p class="meta post__history">文章历史 · 修改 ${post.history.commits} 次 · 最后更改于 <time datetime="${post.history.last}">${post.history.last}</time></p>`
+    : "";
   head.innerHTML = `
     <p class="meta"><time datetime="${post.date}">${post.date}</time> · ${post.readingMinutes} 分钟</p>
     <h1 class="post__title">${escapeHtml(post.title)}</h1>
     ${tags}
+    ${history}
   `;
 }
 
@@ -84,15 +87,15 @@ function main(): void {
     document.title = `${post.title} · 拾笺`;
     setMetaDescription(post.summary);
     renderHead(post);
-    if (body) body.innerHTML = post.html;
+    if (body) {
+      body.innerHTML = post.html;
+      initPostExtras(body);
+    }
     renderSiblings(post);
   }
 
   // 放在 renderMissing 之后：没有评论区时 dock 的「评」才会被隐藏
-  initShell("post");
-
-  initWallpaperUi();
-  void applyWallpaper();
+  initCommon("post");
 
   if (post) mountComments(post.slug, post.title);
 }

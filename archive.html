@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>归档 · 拾笺</title>
+  <meta name="description" content="拾笺全部文章按年份归档。">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="alternate" type="application/rss+xml" title="拾笺" href="/feed.xml">
+  <script src="/theme-boot.js"></script>
+  <script type="module" src="/src/archive.ts"></script>
+</head>
+<body id="top">
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <div class="wallpaper-layer" aria-hidden="true">
+    <img class="wallpaper-layer__img" data-wallpaper alt="" decoding="async">
+    <div class="wallpaper-layer__scrim"></div>
+  </div>
+
+  <header class="nav panel panel--pill" data-panel>
+    <a class="nav__brand" href="/">拾笺</a>
+    <nav class="nav__links" aria-label="主导航">
+      <a href="/" data-nav="home">文章</a>
+      <a href="/archive.html" data-nav="archive">归档</a>
+      <a href="/tags.html" data-nav="tags">标签</a>
+      <a href="/talks.html" data-nav="talks">说说</a>
+      <a href="/friends.html" data-nav="friends">友链</a>
+      <a href="/about.html" data-nav="about">关于</a>
+    </nav>
+    <button class="nav__theme" type="button" data-theme-toggle aria-label="切换深浅色" title="切换深浅色">暗</button>
+  </header>
+
+  <main class="main main--page" id="main">
+    <section class="page panel panel--strong panel--panel" data-panel>
+      <header class="page__head">
+        <p class="meta">ARCHIVE</p>
+        <h1>归档</h1>
+        <p class="page__lead">全部文章按年份排好，<span id="archive-count"></span>。</p>
+      </header>
+      <div id="archive-list" class="archive"></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p class="foot__note">拾笺 · 一个人的书房</p>
+    <p class="foot__links">
+      <a class="foot__link" href="/feed.xml">订阅</a>
+      <span class="foot__sep" aria-hidden="true">·</span>
+      <button class="foot__link" type="button" data-wallpaper-open aria-haspopup="dialog">换壁纸</button>
+    </p>
+  </footer>
+
+  <nav class="dock panel panel--pill" aria-label="快捷操作">
+    <a class="dock__item" href="#top" data-dock-top aria-label="回到顶部">↑</a>
+    <a class="dock__item" href="#comments" data-dock-comments aria-label="跳到评论">评</a>
+    <button class="dock__item dock__item--text" type="button" data-search-open aria-label="搜索文章">搜</button>
+    <button class="dock__item dock__item--text" type="button" data-wallpaper-open aria-label="切换壁纸">壁纸</button>
+  </nav>
+
+  <dialog class="wallpaper-sheet panel panel--strong" id="wallpaper-sheet" aria-labelledby="wallpaper-sheet-title">
+    <header class="wallpaper-sheet__head">
+      <h2 id="wallpaper-sheet-title">壁纸</h2>
+      <button type="button" class="wallpaper-sheet__close" data-wallpaper-close aria-label="关闭">×</button>
+    </header>
+    <p class="wallpaper-sheet__label">来源</p>
+    <div class="wallpaper-sheet__sources" id="wallpaper-sources" role="group" aria-label="壁纸来源"></div>
+    <p class="wallpaper-sheet__label">方向</p>
+    <div class="wallpaper-sheet__sources" id="wallpaper-orientations" role="group" aria-label="壁纸方向"></div>
+    <div class="wallpaper-sheet__actions">
+      <button type="button" class="wp-next" data-wallpaper-next>换一张</button>
+    </div>
+    <p class="wallpaper-sheet__status" id="wallpaper-status" role="status"></p>
+    <p class="wallpaper-sheet__credit" id="wallpaper-credit"></p>
+  </dialog>
+</body>
+</html>

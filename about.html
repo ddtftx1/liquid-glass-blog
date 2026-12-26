@@ -7,6 +7,7 @@
   <meta name="description" content="关于拾笺：一个人的书房，写一点读书、排版和慢下来的事。">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="alternate" type="application/rss+xml" title="拾笺" href="/feed.xml">
+  <script src="/theme-boot.js"></script>
   <script type="module" src="/src/about.ts"></script>
 </head>
 <body id="top">
@@ -21,8 +22,13 @@
     <a class="nav__brand" href="/">拾笺</a>
     <nav class="nav__links" aria-label="主导航">
       <a href="/" data-nav="home">文章</a>
+      <a href="/archive.html" data-nav="archive">归档</a>
+      <a href="/tags.html" data-nav="tags">标签</a>
+      <a href="/talks.html" data-nav="talks">说说</a>
+      <a href="/friends.html" data-nav="friends">友链</a>
       <a href="/about.html" data-nav="about">关于</a>
     </nav>
+    <button class="nav__theme" type="button" data-theme-toggle aria-label="切换深浅色" title="切换深浅色">暗</button>
   </header>
 
   <main class="main main--about" id="main">
@@ -49,6 +55,7 @@
   <nav class="dock panel panel--pill" aria-label="快捷操作">
     <a class="dock__item" href="#top" data-dock-top aria-label="回到顶部">↑</a>
     <a class="dock__item" href="#comments" data-dock-comments aria-label="跳到评论">评</a>
+    <button class="dock__item dock__item--text" type="button" data-search-open aria-label="搜索文章">搜</button>
     <button class="dock__item dock__item--text" type="button" data-wallpaper-open aria-label="切换壁纸">壁纸</button>
   </nav>
 

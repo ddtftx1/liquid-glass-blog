@@ -5,10 +5,6 @@ import "./styles/wallpaper.css";
 import "./styles/glass.css";
 import "./styles/layout.css";
 
-import { initShell } from "./lib/shell";
-import { initWallpaperUi } from "./lib/wallpaper-ui";
-import { applyWallpaper } from "./lib/wallpaper/index";
+import { initCommon } from "./lib/boot";
 
-initShell("about");
-initWallpaperUi();
-void applyWallpaper();
+initCommon("about");

@@ -1,5 +1,11 @@
 import raw from "../generated/posts.json";
 
+export interface PostHistory {
+  commits: number;
+  first: string;
+  last: string;
+}
+
 export interface Post {
   slug: string;
   title: string;
@@ -8,8 +14,10 @@ export interface Post {
   summary: string;
   tags: string[];
   html: string;
+  plain?: string;
   readingMinutes: number;
   words: number;
+  history?: PostHistory;
 }
 
 export interface PostsData {

@@ -7,9 +7,7 @@ import "./styles/layout.css";
 
 import { escapeHtml } from "./lib/dom";
 import { posts, postUrl } from "./lib/posts";
-import { initShell } from "./lib/shell";
-import { initWallpaperUi } from "./lib/wallpaper-ui";
-import { applyWallpaper } from "./lib/wallpaper/index";
+import { initCommon } from "./lib/boot";
 
 function renderHero(): void {
   const hero = document.getElementById("hero");
@@ -60,6 +58,4 @@ function renderList(): void {
 
 renderHero();
 renderList();
-initShell("home");
-initWallpaperUi();
-void applyWallpaper();
+initCommon("home");
