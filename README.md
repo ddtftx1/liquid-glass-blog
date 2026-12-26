@@ -9,7 +9,7 @@
 
 - **多页入口**：`index.html` / `post.html?slug=xxx` / `archive.html` / `tags.html` / `talks.html` / `friends.html` / `moments.html` / `music.html` / `stats.html` / `guestbook.html` / `login.html` / `admin.html` / `about.html` / `404.html`，纯静态托管零配置
 - **导航**：顶栏只留「说说 / 关于」+ 主题切换 + 侧边栏按钮（窄屏不再挤压）；侧边栏抽屉收拢全部页面入口（文章 / 归档 / 标签 / 说说 / 友链 / 关于）、更多（订阅 / 朋友圈 / 音乐 / 统计 / 留言 / 开往）和功能（换壁纸 / 登录 / 账号 / 后台）；页脚只留站名一行
-- **后台 `/admin`**：只有博主能进；写文章、改文章（标题、slug、日期、摘要、标签、封面、草稿、Markdown 正文）、删文章，存 D1 `posts` 表，保存后首页 / 归档 / 标签 / 文章页马上能看到（`functions/api/posts.ts` + `src/lib/dynamic-posts.ts`）
+- **后台 `/admin`（独立子域 `admin.mydesktop2026.dpdns.org`）**：只有博主能进——`functions/_middleware.ts` 在边缘校验登录态，没登录跳 `/login`，非管理员直接 403「这里只有博主能进」；主站 `/admin`、`/admin.html` 都 302 到子域。写文章、改文章（标题、slug、日期、摘要、标签、封面、草稿、Markdown 正文）、删文章，存 D1 `posts` 表，保存后首页 / 归档 / 标签 / 文章页马上能看到（`functions/api/posts.ts` + `src/lib/dynamic-posts.ts`）
 - **阅读体验**：深浅色双主题（首次跟随系统、切换后记住）、命令面板搜索（Ctrl/⌘+K 或 `/`）、本页目录、阅读进度条、图片灯箱、代码块复制
 - **其它页面**：归档（按年）、标签、说说（`content/talks.json`）、友链（`content/friends.json`）、朋友圈（友链 RSS 近 15 天聚合）、音乐（`content/music.json` 静态歌单）、统计（建站统计 / 创作日历热力图 / 字数增长 / 提交折线图 / 服务状态）；文章页显示阅读量与 git 修改次数；页脚累计字数（见 `docs/08-merge-plan.md`）
 - **文章封面**：构建时按标题 / 标签自动生成 1200×630 SVG（`public/covers/<slug>.svg`，雨 / 茶 / 书 / 鲸 图案 + 拾遗笺印章 + 「文 / ddtftx1」），front-matter 写 `cover:` 可换成自己的图
@@ -75,7 +75,7 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 - 构建脚本会校验 slug 唯一、date 格式，自动算字数与阅读时间、生成封面 SVG，外链统一加 `target="_blank" rel="noopener noreferrer"`
 - `npm run publish` 等价于 `scripts/publish.sh`：source `~/.bashrc`（Cloudflare token）→ Termux 的 workerd 补丁 → `npm run build` → `git add/commit/push` → `npx wrangler pages deploy dist --project-name 1 --branch main`
 - 只想构建不发布：`npm run build`；只更新内容数据：`npm run content`
-- **网页后台**：用博主账号登录后打开 `/admin`（侧边栏「后台」也有入口），直接写 / 改 / 删文章，存 D1 `posts` 表，保存即生效（不用重新构建）；文章页、首页、归档、标签会自动把后台文章和构建期文章合在一起。构建期文章（`content/posts/*.md`）在后台只读
+- **网页后台**：用博主账号登录后打开 `https://admin.mydesktop2026.dpdns.org/`（侧边栏「后台」或主站 `/admin` 会跳到那里），直接写 / 改 / 删文章，存 D1 `posts` 表，保存即生效（不用重新构建）；文章页、首页、归档、标签会自动把后台文章和构建期文章合在一起。构建期文章（`content/posts/*.md`）在后台只读。非管理员访问子域会被中间件 403 挡掉（详见 `docs/10-admin.md`）
 
 ## 目录结构
 
@@ -84,6 +84,7 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 ├─ archive.html / tags.html / talks.html / friends.html    归档 / 标签 / 说说 / 友链
 ├─ moments.html / music.html / stats.html                  朋友圈 / 音乐 / 统计
 ├─ guestbook.html / login.html / admin.html             留言板 / 登录与账号 / 后台
+├─ functions/_middleware.ts                               admin 子域门禁：非管理员 403、主站 /admin 302 到子域
 ├─ functions/api/                                          Cloudflare Pages Functions
 │  ├─ _utils.ts         Cookie / 会话 / PBKDF2 密码哈希 / 当前用户
 │  ├─ _mail.ts          发验证码（Resend 或 Cloudflare Email Sending）
@@ -173,14 +174,15 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 - **邮箱验证码注册 / 登录**：`send-code` 发 6 位码（10 分钟、60 秒冷却、10 分钟 ≤ 5 封），`verify` 时新邮箱自动注册、老邮箱直接登录；昵称选填（不填从邮箱前缀生成）
 - **第三方登录**：GitHub 设备码（只需要 `GITHUB_CLIENT_ID`，默认用 GitHub CLI 的公开 client_id，不用 secret）；Google OAuth 需配 `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`（重定向地址 `https://mydesktop2026.dpdns.org/api/auth?action=google-callback`）。第三方登录直接注册并登录，随后提示「推荐绑定邮箱并设置密码」
 - **密码**：PBKDF2-SHA256（100k 次、随机盐）；登录后可在 `/login` 设置 / 修改；原来有密码要先验原密码
-- **管理员**：`ADMIN_NAME=ddtftx1`、`ADMIN_EMAIL=ddtftx1@outlook.com`、`ADMIN_GITHUB=ddtftx1`。用 GitHub @ddtftx1 登录或邮箱 ddtftx1@outlook.com 验证都会是 `role='admin'`
+- **管理员**：`ADMIN_NAME=AdroitHare8579`、`ADMIN_EMAIL=ddtftx1@outlook.com`、`ADMIN_GITHUB=ddtftx1`。用 GitHub @ddtftx1 登录或邮箱 ddtftx1@outlook.com 验证都会是 `role='admin'`
 - **评论**：登录后发言，2–1000 字，10 秒冷却，一层回复，本人或管理员可删；`comments` 表 `deleted` 字段软删
 - **发邮件**：优先 `RESEND_API_KEY`（Resend），否则走 Cloudflare Email Sending（`CF_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`，发信域名 `mydesktop2026.dpdns.org` 已 onboard）。**Cloudflare 免费版只能发给验证过的收件地址**：第一次给新邮箱发码会自动加进 Email Routing destination，Cloudflare 先发一封验证邮件，用户点一下再回来重发验证码（接口返回 `pendingVerify: true`，前端有提示）
+  - ⚠️ **当前发不出去（2026-12）**：Cloudflare Email Sending 的发信前垃圾检查会查 Spamhaus DBL，而 `dpdns.org` 这个免费域名整个在 DBL 里（`127.0.1.4` phish / `127.0.1.6` botnet C&C），发出去的码全是 `deliveryFailed`（`errorCause: block_dbl_spamhaus`，GraphQL `emailSendingAdaptiveGroups` 可查）。要收码得换发信服务：配 `RESEND_API_KEY`（Resend 免费 3000 封/月，需要验证发信域名）或让用户先用 GitHub 设备码登录
 - **数据库**：`wrangler.toml` 里 `[[d1_databases]]` 绑定 `DB`（`blog-comments`）；建库 `npx wrangler d1 execute blog-comments --remote --file=db/schema.sql`
 
 ## 部署
 
-**目前线上：Cloudflare Pages** —— 域名 `mydesktop2026.dpdns.org`（项目名 `1`，`1-1y1.pages.dev`，CNAME 指过去，已开代理）。旁边 `3dgames.mydesktop2026.dpdns.org` 是 Worker `127m-token-maze` 的游戏，别动。
+**目前线上：Cloudflare Pages** —— 域名 `mydesktop2026.dpdns.org`（项目名 `1`，`1-1y1.pages.dev`，CNAME 指过去，已开代理）；后台子域 `admin.mydesktop2026.dpdns.org`（同项目自定义域，CNAME → `1-1y1.pages.dev`）。旁边 `3dgames.mydesktop2026.dpdns.org` 是 Worker `127m-token-maze` 的游戏，别动。
 
 ```bash
 npm run build
@@ -195,7 +197,7 @@ npx wrangler pages deploy dist --project-name 1 --branch main   # 需要 CLOUDFL
   ```
 - 缓存 / 安全头：`public/_headers`（构建后落在 `dist/_headers`）
 - Pages 默认会把 `/post.html` 308 到 `/post`（query 保留），站内链接写 `/post.html?slug=…` 没问题
-- `wrangler.toml` 的 `[vars]`：`SITE_URL`、`ADMIN_NAME`、`ADMIN_EMAIL`、`ADMIN_GITHUB`、`CF_ACCOUNT_ID`、`MAIL_FROM`、`GITHUB_CLIENT_ID`；secrets 用 `wrangler pages secret put` 配（`CLOUDFLARE_API_TOKEN`、可选 `RESEND_API_KEY`、可选 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`）
+- `wrangler.toml` 的 `[vars]`：`SITE_URL`、`ADMIN_HOST`、`ADMIN_NAME`、`ADMIN_EMAIL`、`ADMIN_GITHUB`、`CF_ACCOUNT_ID`、`MAIL_FROM`、`GITHUB_CLIENT_ID`；secrets 用 `wrangler pages secret put` 配（`CLOUDFLARE_API_TOKEN`、可选 `RESEND_API_KEY`、可选 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`）
 - Termux 上 wrangler 要 workerd 平台补丁：`export NODE_OPTIONS="--require ~/tmp/linuxplatform.cjs"`（`scripts/publish.sh` 已处理）
 
 **备选：Vercel**：导入本仓库，Build Command `npm run build`、Output `dist`（`vercel.json` 已配）。Vercel 环境变量里填 `.env.example` 的 `VITE_*` 与 `UNSPLASH_ACCESS_KEY` / `WALLHAVEN_API_KEY`、`SITE_URL`。注意账号 / 评论接口是 Pages Functions，Vercel 上只有壁纸和静态页；要评论得迁 Functions 或换回 Cloudflare Pages。

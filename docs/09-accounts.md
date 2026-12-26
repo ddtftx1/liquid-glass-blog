@@ -54,10 +54,11 @@
 - 优先 `RESEND_API_KEY`（+ `RESEND_FROM`，不填用 `MAIL_FROM`）。
 - 否则走 Cloudflare Email Sending REST（`CF_ACCOUNT_ID` + `CF_EMAIL_TOKEN || CLOUDFLARE_API_TOKEN`，发信域名已 onboard：`mydesktop2026.dpdns.org`，`return_path=cf-bounce.mydesktop2026.dpdns.org`）。
 - **Cloudflare 免费版限制**：只能发给 Email Routing 里验证过的地址。第一次给某邮箱发码前，函数会把它加到 destination addresses，Cloudflare 会发一封验证邮件；用户点完链接回来再点「发送验证码」即可。返回 `pendingVerify: true` 时前端会给出这句提示。
+- ⚠️ **dpdns.org 在 Spamhaus DBL 里，Cloudflare Email Sending 会拒发**（2026-12 实测）：发信接口照样回 `queued`，但投递失败，GraphQL `emailSendingAdaptiveGroups` 里 `status: deliveryFailed`、`errorCause: block_dbl_spamhaus`（`dpdns.org` / `mydesktop2026.dpdns.org` 的 DBL 查询返回 `127.0.1.4` phish、`127.0.1.6` botnet C&C；子域同样命中）。要真发出去：配 `RESEND_API_KEY` 走 Resend（免费 3000 封/月，需在 Resend 验证发信域名——在 Cloudflare DNS 里加它的 SPF/DKIM 记录），或先用 GitHub 设备码登录兜底。
 - 验证码邮件：`拾遗笺 · 邮箱验证码 xxxxxx`，10 分钟有效。
 
 ## 环境变量（wrangler.toml `[vars]` 与 Pages secrets）
 
-- vars：`SITE_URL`、`ADMIN_NAME`、`ADMIN_EMAIL`、`ADMIN_GITHUB`、`CF_ACCOUNT_ID`、`MAIL_FROM`、`GITHUB_CLIENT_ID`
+- vars：`SITE_URL`、`ADMIN_HOST`、`ADMIN_NAME`、`ADMIN_EMAIL`、`ADMIN_GITHUB`、`CF_ACCOUNT_ID`、`MAIL_FROM`、`GITHUB_CLIENT_ID`
 - secrets：`CLOUDFLARE_API_TOKEN`（发信）、可选 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`、可选 `RESEND_API_KEY`
 - 设置 secret：`printf '%s' "$VALUE" | npx wrangler pages secret put NAME --project-name 1`

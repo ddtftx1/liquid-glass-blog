@@ -1,6 +1,23 @@
-# 10 · 后台（/admin）：博主写文章
+# 10 · 后台（admin.mydesktop2026.dpdns.org）：博主写文章
 
 > 只有 `role='admin'` 能进；页面 `admin.html`（`src/admin.ts` + `src/lib/admin.ts` + `src/styles/admin.css`），数据存 D1 `posts` 表，接口 `functions/api/posts.ts`。
+>
+> **入口是独立子域**：`https://admin.mydesktop2026.dpdns.org/`（同一个 Pages 项目加的自定义域，CNAME → `1-1y1.pages.dev`）。
+
+## 入口与门禁（`functions/_middleware.ts`）
+
+| 请求 | 结果 |
+| --- | --- |
+| `admin.mydesktop2026.dpdns.org/` 未登录 | 302 → 子域 `/login?next=%2Fadmin.html`（登录页就在子域里） |
+| `admin.mydesktop2026.dpdns.org/` 登录了但不是 admin | **403** 静态页「这里只有博主能进」（显示当前账号名，附回博客 / 换账号链接），不返回后台 HTML |
+| `admin.mydesktop2026.dpdns.org/` 管理员 | 返回 `admin.html`（`cache-control: no-store`、`x-robots-tag: noindex`） |
+| 子域 `/admin.html`、`/admin` | 302 收成 `/` |
+| 子域其他路径（`/assets/*`、`/api/*`、登录页…） | 照常放行 |
+| 主域 `/admin`、`/admin.html` | 302 → `admin.mydesktop2026.dpdns.org/` |
+
+- 登录态跨子域：`sessionCookie()`（`functions/api/_utils.ts`）在 `mydesktop2026.dpdns.org` 及 `*.mydesktop2026.dpdns.org` 下发的 cookie 带 `Domain=mydesktop2026.dpdns.org`，所以主域 `/login` 登录后子域也认。子域自带的 `/login` 同样能用（同项目页面）
+- 子域由 `wrangler.toml` 的 `[vars] ADMIN_HOST` 指定；换子域只改这里 + Pages 自定义域 / DNS CNAME
+- 主站侧边栏「后台」链接仍写 `/admin.html`，靠中间件 302 到子域，不用改前端
 
 ## 数据表
 
@@ -48,13 +65,13 @@ CREATE TABLE posts (
 
 ## 后台界面
 
-- 未登录 → 「后台需要先登录」+ 去登录（`/login?next=/admin.html`）
-- 已登录但不是管理员 → 提示当前账号 + 切换账号
+- 未登录 → 「后台需要先登录」+ 去登录（`/login?next=/admin.html`）——现在通常被中间件先一步 302 到登录页了，这是兜底
+- 已登录但不是管理员 → 提示当前账号 + 切换账号（同样被中间件的 403 页面兜在前面）
 - 管理员：文章列表（日期、标题、slug、标签、草稿标记、编辑 / 删除）+「新建文章」按钮
   - 列表下方注明构建期文章（只读，发布走 `npm run publish`）
   - 编辑器：标题、slug、日期、摘要、标签、封面、草稿开关、Markdown 正文
   - 保存 → `POST /api/posts` → 回列表并提示；删除 → `DELETE /api/posts?slug=`
-- 入口：侧边栏「功能 · 后台」（管理员才显示）、`/login` 账号面板「后台」按钮
+- 入口：侧边栏「功能 · 后台」（管理员才显示）、`/login` 账号面板「后台」按钮——都写 `/admin.html`，中间件 302 到 admin 子域
 
 ## 限制
 

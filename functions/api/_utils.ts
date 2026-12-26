@@ -53,12 +53,22 @@ export function getCookie(request: Request, name: string): string | null {
   return null;
 }
 
+/** 主域和 admin 子域共用登录态：在 mydesktop2026.dpdns.org 下发的 cookie 带上根域 Domain */
+function cookieDomain(request: Request): string {
+  const host = new URL(request.url).hostname;
+  if (host === "mydesktop2026.dpdns.org" || host.endsWith(".mydesktop2026.dpdns.org")) {
+    return "; Domain=mydesktop2026.dpdns.org";
+  }
+  return "";
+}
+
 export function sessionCookie(token: string, maxAgeSeconds: number, request: Request): string {
   const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
+  const domain = cookieDomain(request);
   if (maxAgeSeconds <= 0) {
-    return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
+    return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${domain}${secure}`;
   }
-  return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure}`;
+  return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${domain}${secure}`;
 }
 
 export function randomHex(bytes: number): string {
