@@ -9,7 +9,7 @@
 
 - **多页入口**：`index.html` / `post.html?slug=xxx` / `archive.html` / `tags.html` / `talks.html` / `friends.html` / `moments.html` / `music.html` / `stats.html` / `guestbook.html` / `login.html` / `admin.html` / `about.html` / `404.html`，纯静态托管零配置
 - **导航**：顶栏只留「说说 / 关于」+ 主题切换 + 侧边栏按钮（窄屏不再挤压）；侧边栏抽屉收拢全部页面入口（文章 / 归档 / 标签 / 说说 / 友链 / 关于）、更多（订阅 / 朋友圈 / 音乐 / 统计 / 留言 / 开往）和功能（换壁纸 / 登录 / 账号 / 后台）；页脚只留站名一行
-- **后台 `/admin`（独立子域 `admin.mydesktop2026.dpdns.org`）**：只有博主能进——`functions/_middleware.ts` 在边缘校验登录态，没登录跳 `/login`，非管理员直接 403「这里只有博主能进」；主站 `/admin`、`/admin.html` 都 302 到子域。写文章、改文章（标题、slug、日期、摘要、标签、封面、草稿、Markdown 正文）、删文章，存 D1 `posts` 表，保存后首页 / 归档 / 标签 / 文章页马上能看到（`functions/api/posts.ts` + `src/lib/dynamic-posts.ts`）
+- **后台 `/admin`（独立子域 `admin.mydesktop2026.dpdns.org`）**：只有博主能进——`functions/_middleware.ts` 在边缘校验登录态，没登录跳 `/login`，非管理员直接 403「这里只有博主能进」；主站 `/admin`、`/admin.html` 都 302 到子域。写文章、改文章（标题、slug、日期、摘要、标签、封面、草稿、Markdown 正文）、删文章，存 D1 `posts` 表，保存后首页 / 归档 / 标签 / 文章页马上能看到（`functions/api/posts.ts` + `src/lib/dynamic-posts.ts`）。封面图可以直接上传（编辑器里选图 → 浏览器裁成 1200×630 JPEG → `POST /api/media` 存 D1 `media` 表 → `GET /api/media?id=…`）
 - **阅读体验**：深浅色双主题（首次跟随系统、切换后记住）、命令面板搜索（Ctrl/⌘+K 或 `/`）、本页目录、阅读进度条、图片灯箱、代码块复制
 - **其它页面**：归档（按年）、标签、说说（`content/talks.json`）、友链（`content/friends.json`）、朋友圈（友链 RSS 近 15 天聚合）、音乐（`content/music.json` 静态歌单）、统计（建站统计 / 创作日历热力图 / 字数增长 / 提交折线图 / 服务状态）；文章页显示阅读量与 git 修改次数；页脚累计字数（见 `docs/08-merge-plan.md`）
 - **文章封面**：构建时按标题 / 标签自动生成 1200×630 SVG（`public/covers/<slug>.svg`，雨 / 茶 / 书 / 鲸 图案 + 拾遗笺印章 + 「文 / ddtftx1」），front-matter 写 `cover:` 可换成自己的图
@@ -75,7 +75,7 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 - 构建脚本会校验 slug 唯一、date 格式，自动算字数与阅读时间、生成封面 SVG，外链统一加 `target="_blank" rel="noopener noreferrer"`
 - `npm run publish` 等价于 `scripts/publish.sh`：source `~/.bashrc`（Cloudflare token）→ Termux 的 workerd 补丁 → `npm run build` → `git add/commit/push` → `npx wrangler pages deploy dist --project-name 1 --branch main`
 - 只想构建不发布：`npm run build`；只更新内容数据：`npm run content`
-- **网页后台**：用博主账号登录后打开 `https://admin.mydesktop2026.dpdns.org/`（侧边栏「后台」或主站 `/admin` 会跳到那里），直接写 / 改 / 删文章，存 D1 `posts` 表，保存即生效（不用重新构建）；文章页、首页、归档、标签会自动把后台文章和构建期文章合在一起。构建期文章（`content/posts/*.md`）在后台只读。非管理员访问子域会被中间件 403 挡掉（详见 `docs/10-admin.md`）
+- **网页后台**：用博主账号登录后打开 `https://admin.mydesktop2026.dpdns.org/`（侧边栏「后台」或主站 `/admin` 会跳到那里），直接写 / 改 / 删文章，存 D1 `posts` 表，保存即生效（不用重新构建）；文章页、首页、归档、标签会自动把后台文章和构建期文章合在一起。构建期文章（`content/posts/*.md`）在后台只读。封面图：留空自动生成，或填地址，或直接「上传图片」（自动裁 1200×630 JPEG，存 D1 `media` 表，≤ 1.4MB）。非管理员访问子域会被中间件 403 挡掉（详见 `docs/10-admin.md`）
 
 ## 目录结构
 
@@ -91,12 +91,14 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 │  ├─ auth.ts           邮箱验证码 / 密码 / GitHub 设备码 / Google OAuth / 绑定邮箱 / 设密码
 │  ├─ comments.ts       评论与留言（GET/POST/DELETE）
 │  ├─ posts.ts          后台文章 CRUD（D1 posts 表，写操作仅管理员）
+│  ├─ media.ts          封面图上传 / 读取（D1 media 表，POST / DELETE 仅管理员）
 │  ├─ views.ts          阅读量
 │  └─ wallpaper.ts      壁纸 Function 入口 → 调 api/wallpaper.ts
 ├─ api/wallpaper.ts       壁纸多源代理（Vercel / Cloudflare Pages 共用）
-├─ db/schema.sql           D1 建表（users / sessions / email_codes / comments / views / posts）
+├─ db/schema.sql           D1 建表（users / sessions / email_codes / comments / views / posts / media）
 ├─ db/migrate-2026-12-email.sql   老库升级 SQL（users 加邮箱列 + email_codes）
 ├─ db/migrate-2026-12-posts.sql   老库升级 SQL（posts 表）
+├─ db/migrate-2026-12-media.sql   老库升级 SQL（media 表，封面图）
 ├─ wrangler.toml           Pages 配置：D1 绑定 + [vars]
 ├─ content/posts/*.md                   文章源文件
 ├─ content/{talks,friends,music}.json   说说 / 友链 / 歌单
@@ -193,6 +195,8 @@ npx wrangler pages deploy dist --project-name 1 --branch main   # 需要 CLOUDFL
   ```bash
   npx wrangler d1 execute blog-comments --remote --file=db/schema.sql          # 新库
   npx wrangler d1 execute blog-comments --remote --file=db/migrate-2026-12-email.sql  # 老库升级（只跑一次）
+  npx wrangler d1 execute blog-comments --remote --file=db/migrate-2026-12-posts.sql  # 老库升级（只跑一次，posts 表）
+  npx wrangler d1 execute blog-comments --remote --file=db/migrate-2026-12-media.sql  # 老库升级（只跑一次，media 表）
   printf '%s' "$CLOUDFLARE_API_TOKEN" | npx wrangler pages secret put CLOUDFLARE_API_TOKEN --project-name 1
   ```
 - 缓存 / 安全头：`public/_headers`（构建后落在 `dist/_headers`）

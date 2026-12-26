@@ -53,6 +53,32 @@ CREATE TABLE posts (
 - `summary` 留空取正文纯文本前 80 字；`tags` 支持数组或 `a,b,c`
 - 写接口不校验“和构建期文章重名”，同名时前端优先用后台文章
 
+## 封面图上传（`/api/media` + D1 `media` 表）
+
+```sql
+CREATE TABLE media (
+  id TEXT PRIMARY KEY,           -- 16 位 hex（randomHex(8)）
+  name TEXT NOT NULL DEFAULT '', -- 原始文件名（只做记录）
+  mime TEXT NOT NULL,            -- image/jpeg | png | webp | gif | avif
+  size INTEGER NOT NULL,         -- 解码后的字节数
+  data TEXT NOT NULL,            -- base64
+  created_at TEXT NOT NULL
+);
+```
+
+建表：`npx wrangler d1 execute blog-comments --remote --file=db/migrate-2026-12-media.sql`
+
+| 方法 | 请求 | 说明 |
+| --- | --- | --- |
+| POST | `{ name?, type, data }` | `data` 传 base64 或 data URL；仅管理员；只收 JPG / PNG / WebP / GIF / AVIF；解码后 ≤ 1.4MB → `{ ok, id, url: "/api/media?id=…", size, mime }` |
+| GET | `?id=xxxxxxxxxxxxxxxx` | 图片字节；`content-type` 为存的 mime、`cache-control: public, max-age=31536000, immutable` + ETag（`If-None-Match` 304）；id 不存在 404 |
+| DELETE | `?id=xxx` | 删除（仅管理员） |
+
+- 为什么存 D1 而不是 R2：不用额外开服务；D1 单行上限 2MB，base64 存 ≤ 1.4MB 的图没问题（免费库 500MB）
+- 编辑器上传时浏览器端先压：`createImageBitmap` → canvas 居中裁成 1200×630（纸色 `#f6f2e9` 打底）→ JPEG（质量从 0.86 起按需降，直到 ≤1MB）→ data URL → `POST /api/media`
+- 上传成功后 `cover` 写成 `/api/media?id=…`，再照常点保存（`POST /api/posts`）；`cover` 仍是普通字符串字段，手填 `/covers/*.svg` 或外链照旧
+- 换封面重新上传即可；旧图不会自动删（可 `DELETE /api/media?id=`）
+
 ## 前端合并
 
 `src/lib/dynamic-posts.ts`（只在首页 / 归档 / 标签 / 文章页按需加载，`marked` 也在这块 chunk 里：
@@ -77,3 +103,4 @@ CREATE TABLE posts (
 
 - `sitemap.xml` / `feed.xml` 仍是构建期生成的静态文件，不含后台文章（要进 feed/sitemap 就把文章写成 `content/posts/*.md` 再 `npm run publish`）
 - 统计页 / 页脚字数只算构建期文章
+- 封面图存 D1 `media`（免费库 500MB）；图多了会占空间，到时可以改成 R2/外部图床

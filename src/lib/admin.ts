@@ -81,6 +81,90 @@ export function mountAdmin(): void {
     return data;
   }
 
+  function coverPreviewHtml(url: string): string {
+    return url ? `<img src="${escapeHtml(url)}" alt="封面预览" loading="lazy">` : `<span>还没有封面</span>`;
+  }
+
+  function syncCoverPreview(url: string): void {
+    const box = app.querySelector<HTMLElement>("[data-cover-preview]");
+    if (box) box.innerHTML = coverPreviewHtml(url);
+  }
+
+  /** 封面统一裁成 1200×630 的 JPEG（中心裁剪，纸色打底），再压到 1MB 内 */
+  async function compressCover(file: File): Promise<{ dataUrl: string; mime: string }> {
+    const W = 1200;
+    const H = 630;
+    let bitmap: ImageBitmap;
+    try {
+      bitmap = await createImageBitmap(file);
+    } catch {
+      throw new Error("这张图片解不开，换个 JPG / PNG / WebP 试试");
+    }
+    const ratio = Math.max(W / bitmap.width, H / bitmap.height);
+    const sw = Math.max(1, Math.round(W / ratio));
+    const sh = Math.max(1, Math.round(H / ratio));
+    const sx = Math.round((bitmap.width - sw) / 2);
+    const sy = Math.round((bitmap.height - sh) / 2);
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("浏览器不支持画布");
+    ctx.fillStyle = "#f6f2e9";
+    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, W, H);
+    if (typeof bitmap.close === "function") bitmap.close();
+
+    let quality = 0.86;
+    let blob: Blob | null = null;
+    do {
+      blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+      if (blob && blob.size <= 1_000_000) break;
+      quality -= 0.1;
+    } while (quality >= 0.5);
+    if (!blob) throw new Error("封面处理失败");
+    if (blob.size > 1_400_000) throw new Error("封面压缩后还是太大，换一张小点的图");
+
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error("读取图片失败"));
+      reader.readAsDataURL(blob);
+    });
+    return { dataUrl, mime: "image/jpeg" };
+  }
+
+  async function uploadCover(file: File): Promise<void> {
+    if (!draft) return;
+    if (!file.type.startsWith("image/")) {
+      setNotice("挑一个图片文件（JPG / PNG / WebP）");
+      render();
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      setNotice("这张图超过 20MB 了，先压一下再选");
+      render();
+      return;
+    }
+    busy = true;
+    setNotice("正在上传封面…", "");
+    render();
+    try {
+      const { dataUrl, mime } = await compressCover(file);
+      const res = await api("/api/media", {
+        method: "POST",
+        body: JSON.stringify({ name: file.name, type: mime, data: dataUrl }),
+      });
+      if (draft) draft.cover = String(res.url || "");
+      setNotice("封面已上传，点「保存」后生效。", "ok");
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "封面上传失败");
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
   function listHtml(): string {
     const rows = list
       .map((p) => {
@@ -138,10 +222,22 @@ export function mountAdmin(): void {
           <span>标签（用逗号分隔）</span>
           <input class="admin__input" name="tags" type="text" placeholder="读书, 书房" value="${escapeHtml(d.tags)}">
         </label>
-        <label class="admin__field">
-          <span>封面图地址（留空自动生成）</span>
-          <input class="admin__input" name="cover" type="text" placeholder="/covers/xxx.svg 或 https://…" value="${escapeHtml(d.cover)}">
-        </label>
+      </div>
+      <div class="admin__field">
+        <span>封面图（留空自动生成；也可以直接上传图片）</span>
+        <div class="admin__cover">
+          <div class="admin__cover-preview" data-cover-preview>${coverPreviewHtml(d.cover)}</div>
+          <div class="admin__cover-side">
+            <input class="admin__input" name="cover" type="text" placeholder="/covers/xxx.svg 或 https://…" value="${escapeHtml(d.cover)}">
+            <div class="admin__cover-actions">
+              <label class="admin__btn admin__btn--small admin__upload">上传图片
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" data-cover-file hidden>
+              </label>
+              <button class="admin__btn admin__btn--small" type="button" data-action="cover-clear"${d.cover ? "" : " disabled"}>清除封面</button>
+            </div>
+            <p class="admin__hint">上传会自动居中裁成 1200×630 的 JPEG 存到站内；换封面重新上传就行，保存后生效。</p>
+          </div>
+        </div>
       </div>
       <label class="admin__check">
         <input type="checkbox" name="draft"${d.draft ? " checked" : ""}>
@@ -256,9 +352,19 @@ export function mountAdmin(): void {
     else if (name === "date") draft.date = el.value;
     else if (name === "summary") draft.summary = el.value;
     else if (name === "tags") draft.tags = el.value;
-    else if (name === "cover") draft.cover = el.value;
+    else if (name === "cover") {
+      draft.cover = el.value;
+      syncCoverPreview(draft.cover);
+    }
     else if (name === "content") draft.content = el.value;
     else if (name === "draft" && "checked" in el) draft.draft = el.checked;
+  });
+
+  app.addEventListener("change", (event) => {
+    const el = event.target as HTMLInputElement;
+    if (!el.matches("[data-cover-file]")) return;
+    const file = el.files && el.files[0];
+    if (file) void uploadCover(file);
   });
 
   app.addEventListener("click", (event) => {
@@ -292,6 +398,13 @@ export function mountAdmin(): void {
       };
       view = "edit";
       setNotice("");
+      render();
+      return;
+    }
+
+    if (action === "cover-clear") {
+      if (!draft) return;
+      draft.cover = "";
       render();
       return;
     }

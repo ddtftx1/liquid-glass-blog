@@ -71,3 +71,13 @@ CREATE TABLE IF NOT EXISTS posts (
 );
 
 CREATE INDEX IF NOT EXISTS idx_posts_date ON posts(date);
+
+-- 后台文章封面图（/api/media）：base64 存 D1，单行 ≤ 2MB
+CREATE TABLE IF NOT EXISTS media (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL DEFAULT '',
+  mime TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  data TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);

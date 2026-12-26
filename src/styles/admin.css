@@ -70,7 +70,30 @@
 .admin__check { display: flex; align-items: center; gap: var(--s-2); color: var(--text-2); font-size: var(--fs-small); cursor: pointer; }
 .admin__check input { width: 16px; height: 16px; accent-color: var(--accent); }
 .admin__actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+/* 封面图：预览 + 上传 */
+.admin__cover { display: flex; gap: var(--s-4); align-items: flex-start; }
+.admin__cover-preview {
+  flex: none;
+  width: 200px;
+  aspect-ratio: 1200 / 630;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px dashed var(--line-weak);
+  border-radius: 10px;
+  color: var(--text-3);
+  font-size: var(--fs-caption);
+  background: var(--surface-input);
+}
+.admin__cover-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.admin__cover-side { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.admin__cover-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.admin__upload { cursor: pointer; }
+.admin__hint { margin: 0; color: var(--text-3); font-size: var(--fs-caption); line-height: 1.6; }
+
 @media (max-width: 640px) {
   .admin { padding: var(--s-5); }
   .admin__row { grid-template-columns: 1fr; }
+  .admin__cover { flex-direction: column; }
+  .admin__cover-preview { width: 100%; max-width: 280px; }
 }
