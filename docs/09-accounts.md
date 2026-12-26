@@ -54,7 +54,7 @@
 - 优先 `RESEND_API_KEY`（+ `RESEND_FROM`，不填用 `MAIL_FROM`）。
 - 否则走 Cloudflare Email Sending REST（`CF_ACCOUNT_ID` + `CF_EMAIL_TOKEN || CLOUDFLARE_API_TOKEN`，发信域名已 onboard：`mydesktop2026.dpdns.org`，`return_path=cf-bounce.mydesktop2026.dpdns.org`）。
 - **Cloudflare 免费版限制**：只能发给 Email Routing 里验证过的地址。第一次给某邮箱发码前，函数会把它加到 destination addresses，Cloudflare 会发一封验证邮件；用户点完链接回来再点「发送验证码」即可。返回 `pendingVerify: true` 时前端会给出这句提示。
-- 验证码邮件：`拾笺 · 邮箱验证码 xxxxxx`，10 分钟有效。
+- 验证码邮件：`拾遗笺 · 邮箱验证码 xxxxxx`，10 分钟有效。
 
 ## 环境变量（wrangler.toml `[vars]` 与 Pages secrets）
 

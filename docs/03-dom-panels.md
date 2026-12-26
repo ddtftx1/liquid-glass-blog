@@ -14,7 +14,7 @@
 
   <!-- L2 顶部导航胶囊 -->
   <header class="nav panel panel--pill" data-panel>
-    <a class="nav__brand" href="/">拾笺</a>
+    <a class="nav__brand" href="/">拾遗笺</a>
     <nav class="nav__links" aria-label="主导航">
       <a href="/" aria-current="page">文章</a>
       <a href="/archive.html">归档</a>
@@ -33,7 +33,7 @@
 
   <!-- L1 页脚（非玻璃面板）：站点信息 + 订阅 / 换壁纸入口 -->
   <footer class="foot">
-    <p class="foot__note">拾笺 · 一个人的书房</p>
+    <p class="foot__note">拾遗笺 · 一个人的书房</p>
     <p class="foot__links">
       <a class="foot__link" href="/feed.xml">订阅</a>
       <span class="foot__sep" aria-hidden="true">·</span>

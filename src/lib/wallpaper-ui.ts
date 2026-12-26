@@ -1,4 +1,5 @@
 import { site, type WallpaperOrientation } from "../data/site";
+import { escapeHtml } from "./dom";
 import {
   allSourceIds,
   dropUnavailableSources,
@@ -23,21 +24,105 @@ const ORIENTATION_LABEL: Record<WallpaperOrientation, string> = {
   portrait: "竖屏",
   any: "任意",
 };
+const AUTO_LABEL: Record<number, string> = {
+  0: "关闭",
+  5: "每 5 分钟",
+  15: "每 15 分钟",
+  30: "每 30 分钟",
+  60: "每 1 小时",
+};
 
-/** 壁纸弹层 + 导航/dock 上的「换」按钮，所有页面共用 */
+function creditText(state: WallpaperState | null): string {
+  if (!state) return "";
+  const parts: string[] = [];
+  if (state.credit?.author) parts.push(`图：${state.credit.author}`);
+  if (state.credit?.license) parts.push(state.credit.license);
+  return parts.join(" · ");
+}
+
+/**
+ * 壁纸设置抽屉（右侧滑出）+「只看壁纸」查看器，所有页面共用。
+ * 结构参考 moyingyilang.github.io 的外观设置：来源 / 方向 / 效果 / 自动更换 + 底部操作。
+ */
 export function initWallpaperUi(): void {
   const dialog = document.getElementById("wallpaper-sheet") as HTMLDialogElement | null;
   if (!dialog) return;
   const sheet: HTMLDialogElement = dialog;
 
-  const sourcesBox = document.getElementById("wallpaper-sources");
-  const orientationsBox = document.getElementById("wallpaper-orientations");
-  const statusEl = document.getElementById("wallpaper-status");
-  const creditEl = document.getElementById("wallpaper-credit");
-  const nextBtn = dialog.querySelector<HTMLButtonElement>("[data-wallpaper-next]");
-  const sourceButtons = new Map<string, HTMLButtonElement>();
-  const orientationButtons = new Map<WallpaperOrientation, HTMLButtonElement>();
-  const allBtn = document.createElement("button");
+  const sourceConfs = site.wallpaper.sources;
+  sheet.innerHTML = `
+    <div class="wps">
+      <header class="wps__head">
+        <div>
+          <p class="wps__eyebrow">外观</p>
+          <h2 class="wps__title" id="wallpaper-sheet-title">壁纸设置</h2>
+        </div>
+        <button class="wps__close" type="button" data-wallpaper-close aria-label="关闭">×</button>
+      </header>
+      <div class="wps__body">
+        <section class="wps__group">
+          <h3 class="wps__group-title">壁纸来源 <span class="wps__hint">可多选，换一张时在勾选的源里随机</span></h3>
+          <div class="wps__options" data-wp-sources role="group" aria-label="壁纸来源"></div>
+          <p class="wps__allrow"><button type="button" class="wps__linkbtn" data-wp-all>全选 · 完全随机</button></p>
+        </section>
+        <section class="wps__group">
+          <h3 class="wps__group-title">方向</h3>
+          <div class="wps__options" data-wp-orient role="group" aria-label="壁纸方向"></div>
+        </section>
+        <section class="wps__group">
+          <h3 class="wps__group-title">效果</h3>
+          <label class="wps__range"><span>模糊</span><input type="range" min="0" max="20" step="1" data-wp-range="blur" aria-label="壁纸模糊程度"><output data-wp-out="blur">0px</output></label>
+          <label class="wps__range"><span>压暗</span><input type="range" min="0" max="100" step="1" data-wp-range="dim" aria-label="壁纸压暗程度"><output data-wp-out="dim">0%</output></label>
+          <label class="wps__switch">
+            <span class="wps__switch-label">缓慢缩放<small>像电影镜头一样，慢慢地推近</small></span>
+            <input type="checkbox" data-wp-switch="motion">
+          </label>
+          <label class="wps__switch">
+            <span class="wps__switch-label">纯渐变<small>不显示照片，只留一层跟壁纸主色走的渐变底</small></span>
+            <input type="checkbox" data-wp-switch="gradient">
+          </label>
+        </section>
+        <section class="wps__group">
+          <h3 class="wps__group-title">自动更换</h3>
+          <label class="wps__select-row">
+            <span>间隔</span>
+            <select class="wps__select" data-wp-auto aria-label="自动换壁纸间隔">
+              ${AUTO_MINUTES.map((m) => `<option value="${m}">${AUTO_LABEL[m]}</option>`).join("")}
+            </select>
+          </label>
+          <p class="wps__note">自动更换只在当前页面停留期间生效，不会跨访问记录。</p>
+        </section>
+      </div>
+      <footer class="wps__foot">
+        <div class="wps__actions">
+          <button class="wps__btn wps__btn--accent" type="button" data-wallpaper-next>换一张壁纸</button>
+          <button class="wps__btn" type="button" data-wp-view>只看壁纸</button>
+          <button class="wps__btn" type="button" data-wp-reset>恢复默认</button>
+        </div>
+        <p class="wps__status" data-wallpaper-status role="status"></p>
+        <p class="wps__credit" data-wallpaper-credit></p>
+      </footer>
+    </div>`;
+
+  const sourcesBox = sheet.querySelector<HTMLElement>("[data-wp-sources]");
+  const orientBox = sheet.querySelector<HTMLElement>("[data-wp-orient]");
+  const statusEl = sheet.querySelector<HTMLElement>("[data-wallpaper-status]");
+  const creditEl = sheet.querySelector<HTMLElement>("[data-wallpaper-credit]");
+  const nextBtn = sheet.querySelector<HTMLButtonElement>("[data-wallpaper-next]");
+  const allBtn = sheet.querySelector<HTMLButtonElement>("[data-wp-all]");
+  const viewBtn = sheet.querySelector<HTMLButtonElement>("[data-wp-view]");
+  const resetBtn = sheet.querySelector<HTMLButtonElement>("[data-wp-reset]");
+  const blurInput = sheet.querySelector<HTMLInputElement>('[data-wp-range="blur"]');
+  const dimInput = sheet.querySelector<HTMLInputElement>('[data-wp-range="dim"]');
+  const blurOut = sheet.querySelector<HTMLOutputElement>('[data-wp-out="blur"]');
+  const dimOut = sheet.querySelector<HTMLOutputElement>('[data-wp-out="dim"]');
+  const motionSwitch = sheet.querySelector<HTMLInputElement>('[data-wp-switch="motion"]');
+  const gradientSwitch = sheet.querySelector<HTMLInputElement>('[data-wp-switch="gradient"]');
+  const autoSelect = sheet.querySelector<HTMLSelectElement>("[data-wp-auto]");
+
+  const sourceInputs = new Map<string, HTMLInputElement>();
+  const sourceRows = new Map<string, HTMLElement>();
+  const orientInputs = new Map<WallpaperOrientation, HTMLInputElement>();
   let busy = false;
   /** 服务端报告不可用的源（如 unsplash 没配 key） */
   const unavailable = new Set<string>();
@@ -52,98 +137,47 @@ export function initWallpaperUi(): void {
     return !allowed || allowed.includes(orientation);
   }
 
+  /* ── 来源：复选框行（名称 + 说明） ── */
   if (sourcesBox) {
     sourcesBox.replaceChildren();
-
-    allBtn.type = "button";
-    allBtn.className = "wp-source wp-source--all";
-    allBtn.textContent = "全选 · 完全随机";
-    allBtn.title = "所有能出当前方向的源都勾上，每次随机";
-    allBtn.addEventListener("click", () => void chooseAll());
-    sourcesBox.appendChild(allBtn);
-
-    for (const conf of site.wallpaper.sources) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "wp-source";
-      btn.dataset.source = conf.id;
-      btn.setAttribute("aria-pressed", "false");
-      if (conf.note) btn.title = conf.note;
-      btn.addEventListener("click", () => void toggleSource(conf.id));
-      sourcesBox.appendChild(btn);
-      sourceButtons.set(conf.id, btn);
+    for (const conf of sourceConfs) {
+      const row = document.createElement("label");
+      row.className = "wps__option";
+      row.dataset.source = conf.id;
+      const label = conf.id === "nekos" ? `${conf.label} · 竖` : conf.label;
+      row.innerHTML = `<span class="wps__option-body"><span class="wps__option-label">${escapeHtml(label)}</span><span class="wps__option-desc">${escapeHtml(conf.note ?? "")}</span></span><input type="checkbox" value="${escapeHtml(conf.id)}">`;
+      const input = row.querySelector<HTMLInputElement>("input");
+      input?.addEventListener("change", () => void toggleSource(conf.id));
+      sourcesBox.appendChild(row);
+      if (input) sourceInputs.set(conf.id, input);
+      sourceRows.set(conf.id, row);
     }
   }
 
-  if (orientationsBox) {
-    orientationsBox.replaceChildren();
+  /* ── 方向：单选行 ── */
+  if (orientBox) {
+    orientBox.replaceChildren();
     for (const orientation of ORIENTATIONS) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "wp-source";
-      btn.textContent = ORIENTATION_LABEL[orientation];
-      btn.dataset.orientation = orientation;
-      btn.setAttribute("aria-pressed", "false");
-      btn.addEventListener("click", () => void chooseOrientation(orientation));
-      orientationsBox.appendChild(btn);
-      orientationButtons.set(orientation, btn);
+      const row = document.createElement("label");
+      row.className = "wps__option wps__option--orient";
+      row.innerHTML = `<span class="wps__option-body"><span class="wps__option-label">${ORIENTATION_LABEL[orientation]}</span></span><input type="radio" name="wps-orient" value="${orientation}">`;
+      const input = row.querySelector<HTMLInputElement>("input");
+      input?.addEventListener("change", () => void chooseOrientation(orientation));
+      orientBox.appendChild(row);
+      if (input) orientInputs.set(orientation, input);
     }
   }
 
-  /* ── 体验项：模糊 / 压暗 / 缓慢缩放 / 自动换 / 纯渐变 ── */
-  const prefsBox = document.createElement("div");
-  prefsBox.className = "wp-prefs";
-  prefsBox.innerHTML = `
-    <p class="wallpaper-sheet__label">效果</p>
-    <div class="wp-ranges">
-      <label class="wp-range"><span>模糊</span><input type="range" min="0" max="20" step="1" data-wp-range="blur" aria-label="壁纸模糊程度"><output data-wp-out="blur">0px</output></label>
-      <label class="wp-range"><span>压暗</span><input type="range" min="0" max="100" step="1" data-wp-range="dim" aria-label="壁纸压暗程度"><output data-wp-out="dim">0%</output></label>
-    </div>
-    <div class="wp-toggles">
-      <button type="button" class="wp-source" data-wp-toggle="motion" aria-pressed="false" title="像电影镜头一样，慢慢地推近">缓慢缩放</button>
-      <button type="button" class="wp-source" data-wp-toggle="gradient" aria-pressed="false" title="不显示照片，只留一层跟壁纸主色走的渐变底">纯渐变</button>
-    </div>
-    <p class="wallpaper-sheet__label">自动换</p>
-    <div class="wallpaper-sheet__sources" data-wp-auto-group role="group" aria-label="自动换壁纸间隔"></div>
-    <p class="wp-prefs__foot"><button type="button" class="wp-reset" data-wp-reset>恢复默认效果</button></p>
-  `;
-  dialog.appendChild(prefsBox);
-
-  const blurInput = prefsBox.querySelector<HTMLInputElement>('[data-wp-range="blur"]');
-  const dimInput = prefsBox.querySelector<HTMLInputElement>('[data-wp-range="dim"]');
-  const blurOut = prefsBox.querySelector<HTMLOutputElement>('[data-wp-out="blur"]');
-  const dimOut = prefsBox.querySelector<HTMLOutputElement>('[data-wp-out="dim"]');
-  const motionBtn = prefsBox.querySelector<HTMLButtonElement>('[data-wp-toggle="motion"]');
-  const gradientBtn = prefsBox.querySelector<HTMLButtonElement>('[data-wp-toggle="gradient"]');
-  const autoBox = prefsBox.querySelector<HTMLElement>("[data-wp-auto-group]");
-  const autoButtons = new Map<number, HTMLButtonElement>();
-
-  for (const minutes of AUTO_MINUTES) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "wp-source";
-    btn.textContent = minutes === 0 ? "关" : `${minutes} 分`;
-    btn.setAttribute("aria-pressed", "false");
-    btn.addEventListener("click", () => {
-      setWallpaperPrefs({ autoMinutes: minutes });
-      syncPrefsUi();
-      setStatus(minutes ? `每 ${minutes} 分钟换一张（页面开着的时候）。` : "自动换已关。");
-    });
-    autoBox?.appendChild(btn);
-    autoButtons.set(minutes, btn);
-  }
-
+  /* ── 效果 / 自动换：控件 ── */
   function syncPrefsUi(): void {
     const prefs = getWallpaperPrefs();
     if (blurInput) blurInput.value = String(prefs.blur);
     if (dimInput) dimInput.value = String(prefs.dim);
     if (blurOut) blurOut.textContent = `${prefs.blur}px`;
     if (dimOut) dimOut.textContent = `${prefs.dim}%`;
-    motionBtn?.setAttribute("aria-pressed", prefs.motion ? "true" : "false");
-    gradientBtn?.setAttribute("aria-pressed", prefs.mode === "gradient" ? "true" : "false");
-    for (const [minutes, btn] of autoButtons) {
-      btn.setAttribute("aria-pressed", prefs.autoMinutes === minutes ? "true" : "false");
-    }
+    if (motionSwitch) motionSwitch.checked = prefs.motion;
+    if (gradientSwitch) gradientSwitch.checked = prefs.mode === "gradient";
+    if (autoSelect) autoSelect.value = String(prefs.autoMinutes);
   }
 
   blurInput?.addEventListener("input", () => {
@@ -154,19 +188,22 @@ export function initWallpaperUi(): void {
     setWallpaperPrefs({ dim: Number(dimInput.value) });
     syncPrefsUi();
   });
-  motionBtn?.addEventListener("click", () => {
-    const next = !getWallpaperPrefs().motion;
-    setWallpaperPrefs({ motion: next });
-    syncPrefsUi();
-    setStatus(next ? "缓慢缩放已开：图会慢慢推近。" : "缓慢缩放已关。");
+  motionSwitch?.addEventListener("change", () => {
+    const on = motionSwitch.checked;
+    setWallpaperPrefs({ motion: on });
+    setStatus(on ? "缓慢缩放已开：图会慢慢推近。" : "缓慢缩放已关。");
   });
-  gradientBtn?.addEventListener("click", () => {
-    const gradient = getWallpaperPrefs().mode !== "gradient";
-    setWallpaperPrefs({ mode: gradient ? "gradient" : "image" });
-    syncPrefsUi();
-    setStatus(gradient ? "已切到纯渐变：不显示照片，只留渐变底。" : "已切回图片壁纸。");
+  gradientSwitch?.addEventListener("change", () => {
+    const on = gradientSwitch.checked;
+    setWallpaperPrefs({ mode: on ? "gradient" : "image" });
+    setStatus(on ? "已切到纯渐变：不显示照片，只留渐变底。" : "已切回图片壁纸。");
   });
-  prefsBox.querySelector("[data-wp-reset]")?.addEventListener("click", () => {
+  autoSelect?.addEventListener("change", () => {
+    const minutes = Number(autoSelect.value) || 0;
+    setWallpaperPrefs({ autoMinutes: minutes });
+    setStatus(minutes ? `每 ${AUTO_LABEL[minutes]?.replace(/^每 /, "") || minutes + " 分钟"}换一张（页面开着的时候）。` : "自动换已关。");
+  });
+  resetBtn?.addEventListener("click", () => {
     resetWallpaperPrefs();
     syncPrefsUi();
     setStatus("壁纸效果已恢复默认。");
@@ -178,33 +215,22 @@ export function initWallpaperUi(): void {
 
   function setBusy(next: boolean): void {
     busy = next;
-    for (const btn of sourceButtons.values()) btn.disabled = next;
-    for (const btn of orientationButtons.values()) btn.disabled = next;
-    allBtn.disabled = next;
+    for (const input of sourceInputs.values()) input.disabled = next;
+    for (const input of orientInputs.values()) input.disabled = next;
+    if (allBtn) allBtn.disabled = next;
     if (nextBtn) nextBtn.disabled = next;
   }
 
   function updateCredit(state: WallpaperState | null): void {
     if (!creditEl) return;
-    if (!state) {
-      creditEl.textContent = "";
-      return;
-    }
-    const parts: string[] = [];
-    if (state.credit?.author) parts.push(`图：${state.credit.author}`);
-    if (state.credit?.license) parts.push(state.credit.license);
-    const text = parts.join(" · ");
-
-    if (state.credit?.link) {
+    const text = creditText(state);
+    if (state?.credit?.link) {
       const link = document.createElement("a");
       link.href = state.credit.link;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.textContent = "原图";
-      creditEl.replaceChildren(
-        document.createTextNode(text ? `${text} · ` : ""),
-        link,
-      );
+      creditEl.replaceChildren(document.createTextNode(text ? `${text} · ` : ""), link);
     } else {
       creditEl.textContent = text;
     }
@@ -214,26 +240,26 @@ export function initWallpaperUi(): void {
     const selected = state?.sources ?? site.wallpaper.defaultSources;
     const orientation = state?.orientation ?? site.wallpaper.defaultOrientation;
 
-    for (const [id, btn] of sourceButtons) {
+    for (const [id, input] of sourceInputs) {
       const dead = unavailable.has(id);
       const on = selected.includes(id) && !dead;
       const ok = isCompatible(id, orientation);
-      btn.setAttribute("aria-pressed", on ? "true" : "false");
-      btn.classList.toggle("is-off-orientation", !ok);
-      btn.classList.toggle("is-unavailable", dead);
-      btn.textContent = id === "nekos" && ok ? "二次元 · 竖" : sourceLabel(id);
-      btn.title =
-        (site.wallpaper.sources.find((s) => s.id === id)?.note ?? "") +
-        (dead ? "（服务端没配 key，现在用不了）" : "") +
-        (ok ? "" : `（当前是${ORIENTATION_LABEL[orientation]}，这个源只有竖图）`);
+      input.checked = on;
+      input.disabled = busy || dead;
+      const row = sourceRows.get(id);
+      if (row) {
+        row.classList.toggle("is-off-orientation", !ok);
+        row.classList.toggle("is-unavailable", dead);
+        row.title = dead ? "服务端没配 key，现在用不了" : ok ? (site.wallpaper.sources.find((s) => s.id === id)?.note ?? "") : `当前是${ORIENTATION_LABEL[orientation]}，这个源只有竖图`;
+      }
     }
-    for (const [key, btn] of orientationButtons) {
-      btn.setAttribute("aria-pressed", key === orientation ? "true" : "false");
+    for (const [key, input] of orientInputs) {
+      input.checked = key === orientation;
     }
-    const all = allSourceIds(orientation).slice(0, 6);
-    const allSelected = all.every((id) => selected.includes(id));
-    allBtn.setAttribute("aria-pressed", allSelected ? "true" : "false");
-    allBtn.classList.toggle("is-off-orientation", false);
+    if (allBtn) {
+      const all = allSourceIds(orientation).slice(0, 6);
+      allBtn.setAttribute("aria-pressed", all.every((id) => selected.includes(id)) ? "true" : "false");
+    }
   }
 
   function fallbackText(state: WallpaperState): string {
@@ -256,6 +282,7 @@ export function initWallpaperUi(): void {
       }
     } finally {
       setBusy(false);
+      updatePressed(currentWallpaper());
     }
   }
 
@@ -265,13 +292,14 @@ export function initWallpaperUi(): void {
     const selected = cur?.sources ?? site.wallpaper.defaultSources;
 
     let nextOrientation = orientation;
-    if (!isCompatible(id, orientation)) nextOrientation = "portrait"; // 这个源只有竖图
+    if (!isCompatible(id, orientation)) nextOrientation = "portrait";
 
     let next: string[];
     if (selected.includes(id) && isCompatible(id, orientation)) {
       next = selected.filter((s) => s !== id);
       if (!next.length) {
         setStatus("至少留一个源。");
+        updatePressed(cur);
         return;
       }
     } else {
@@ -298,9 +326,104 @@ export function initWallpaperUi(): void {
     await run(() => refreshWallpaper());
   }
 
+  /* ── 只看壁纸：全屏查看器 ── */
+  const viewer = document.createElement("div");
+  viewer.className = "wpview";
+  viewer.id = "wp-viewer";
+  viewer.hidden = true;
+  viewer.setAttribute("role", "dialog");
+  viewer.setAttribute("aria-modal", "true");
+  viewer.setAttribute("aria-label", "壁纸查看");
+  viewer.innerHTML = `
+    <img class="wpview__img" id="wp-viewer-img" alt="" decoding="async">
+    <p class="wpview__meta"><span id="wp-viewer-credit"></span><span class="wpview__size" id="wp-viewer-size"></span></p>
+    <div class="wpview__bar">
+      <button type="button" class="wpview__btn" data-wp-viewer-prev>上一张</button>
+      <button type="button" class="wpview__btn" data-wp-viewer-next>下一张</button>
+      <button type="button" class="wpview__btn wpview__btn--accent" data-wp-viewer-download>下载</button>
+      <button type="button" class="wpview__btn" data-wp-viewer-close>关闭</button>
+    </div>`;
+  document.body.appendChild(viewer);
+
+  const viewerImg = viewer.querySelector<HTMLImageElement>("#wp-viewer-img");
+  const viewerCredit = viewer.querySelector<HTMLElement>("#wp-viewer-credit");
+  const viewerSize = viewer.querySelector<HTMLElement>("#wp-viewer-size");
+
+  let history: WallpaperState[] = [];
+  let historyIndex = -1;
+
+  function showViewerState(state: WallpaperState | null): void {
+    if (!state || !viewerImg) return;
+    viewerImg.src = state.url;
+    if (viewerCredit) viewerCredit.textContent = creditText(state) || "—";
+    if (viewerSize) viewerSize.textContent = "";
+  }
+
+  function openViewer(): void {
+    const cur = currentWallpaper();
+    if (!cur) return;
+    history = [cur];
+    historyIndex = 0;
+    viewer.hidden = false;
+    document.documentElement.classList.add("wpview-open");
+    showViewerState(cur);
+  }
+
+  function closeViewer(): void {
+    viewer.hidden = true;
+    document.documentElement.classList.remove("wpview-open");
+  }
+
+  viewerImg?.addEventListener("load", () => {
+    if (viewerSize && viewerImg.naturalWidth) viewerSize.textContent = `${viewerImg.naturalWidth}×${viewerImg.naturalHeight}`;
+  });
+  viewer.querySelector("[data-wp-viewer-close]")?.addEventListener("click", closeViewer);
+  viewer.querySelector("[data-wp-viewer-prev]")?.addEventListener("click", () => {
+    if (historyIndex > 0) {
+      historyIndex -= 1;
+      showViewerState(history[historyIndex]);
+    }
+  });
+  viewer.querySelector("[data-wp-viewer-next]")?.addEventListener("click", () => {
+    void run(async () => refreshWallpaper()).then(() => {
+      const cur = currentWallpaper();
+      if (!cur) return;
+      history = history.slice(0, historyIndex + 1);
+      history.push(cur);
+      historyIndex = history.length - 1;
+      showViewerState(cur);
+    });
+  });
+  viewer.querySelector("[data-wp-viewer-download]")?.addEventListener("click", () => {
+    const cur = history[historyIndex];
+    if (!cur) return;
+    const name = `wallpaper-${cur.id || Date.now()}`;
+    void fetch(cur.url)
+      .then((res) => res.blob())
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${name}.${(blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg")}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      })
+      .catch(() => window.open(cur.url, "_blank", "noopener"));
+  });
+  viewer.addEventListener("click", (event) => {
+    if (event.target === viewer) closeViewer();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !viewer.hidden) closeViewer();
+  });
+
+  /* ── 打开 / 关闭抽屉 ── */
   function openSheet(): void {
     updatePressed(currentWallpaper());
     updateCredit(currentWallpaper());
+    syncPrefsUi();
     if (typeof sheet.showModal === "function") {
       if (!sheet.open) sheet.showModal();
     } else {
@@ -316,17 +439,16 @@ export function initWallpaperUi(): void {
   document.querySelectorAll<HTMLElement>("[data-wallpaper-open]").forEach((el) => {
     el.addEventListener("click", openSheet);
   });
-  dialog.querySelectorAll<HTMLElement>("[data-wallpaper-close]").forEach((el) => {
+  sheet.querySelectorAll<HTMLElement>("[data-wallpaper-close]").forEach((el) => {
     el.addEventListener("click", closeSheet);
   });
   nextBtn?.addEventListener("click", () => void next());
+  allBtn?.addEventListener("click", () => void chooseAll());
+  viewBtn?.addEventListener("click", openViewer);
 
-  // 点遮罩关闭（点击事件目标是 dialog 本身时说明点在 ::backdrop 上）
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) closeSheet();
   });
-
-  // 每次打开或状态变化都刷新一次勾选态
   dialog.addEventListener("toggle", () => {
     updatePressed(currentWallpaper());
     updateCredit(currentWallpaper());
@@ -337,8 +459,8 @@ export function initWallpaperUi(): void {
   });
   updatePressed(currentWallpaper());
   updateCredit(currentWallpaper());
+  syncPrefsUi();
 
-  // 服务端通了之后，把没配 key / 不可用的源标出来
   void fetchAvailableSources().then((available) => {
     const setIds = new Set(available);
     const missing: string[] = [];

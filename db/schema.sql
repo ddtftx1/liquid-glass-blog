@@ -1,4 +1,4 @@
--- 拾笺评论 + 账号（Cloudflare D1）
+-- 拾遗笺评论 + 账号（Cloudflare D1）
 -- 首次部署：npx wrangler d1 execute blog-comments --remote --file=db/schema.sql
 
 CREATE TABLE IF NOT EXISTS users (
@@ -55,3 +55,19 @@ CREATE TABLE IF NOT EXISTS views (
   count INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL
 );
+
+-- 后台文章（/admin.html 写的文章）
+CREATE TABLE IF NOT EXISTS posts (
+  slug TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  date TEXT NOT NULL,
+  summary TEXT NOT NULL DEFAULT '',
+  tags TEXT NOT NULL DEFAULT '[]',
+  content TEXT NOT NULL,
+  cover TEXT NOT NULL DEFAULT '',
+  draft INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_posts_date ON posts(date);

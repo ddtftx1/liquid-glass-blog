@@ -1,0 +1,62 @@
+# 10 · 后台（/admin）：博主写文章
+
+> 只有 `role='admin'` 能进；页面 `admin.html`（`src/admin.ts` + `src/lib/admin.ts` + `src/styles/admin.css`），数据存 D1 `posts` 表，接口 `functions/api/posts.ts`。
+
+## 数据表
+
+```sql
+CREATE TABLE posts (
+  slug TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  date TEXT NOT NULL,
+  summary TEXT NOT NULL DEFAULT '',
+  tags TEXT NOT NULL DEFAULT '[]',   -- JSON 数组字符串
+  content TEXT NOT NULL,             -- Markdown 原文
+  cover TEXT NOT NULL DEFAULT '',    -- 留空 = 前端现场生成 SVG 封面（data URL）
+  draft INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+```
+
+建表：`npx wrangler d1 execute blog-comments --remote --file=db/migrate-2026-12-posts.sql`
+
+## 接口（`/api/posts`）
+
+| 方法 | 请求 | 说明 |
+| --- | --- | --- |
+| GET | `/api/posts` | 已发布文章列表（含内容） |
+| GET | `/api/posts?all=1` | 管理员：连草稿一起 |
+| GET | `/api/posts?slug=xxx` | 单篇；草稿仅管理员可读 |
+| POST | `{ oldSlug?, slug?, title, date, summary?, tags?, content, cover?, draft? }` | 新建 / 更新（`oldSlug` != `slug` 时改 slug）；仅管理员 |
+| DELETE | `?slug=xxx` | 删除；仅管理员 |
+
+- 权限：`currentUser()` 后 `role === 'admin'`，否则 401 / 403
+- `slug` 留空自动按标题转成 `a-z0-9-`（中文标题会退化成 `post-xxxx`，后台里可以自己填）
+- `summary` 留空取正文纯文本前 80 字；`tags` 支持数组或 `a,b,c`
+- 写接口不校验“和构建期文章重名”，同名时前端优先用后台文章
+
+## 前端合并
+
+`src/lib/dynamic-posts.ts`（只在首页 / 归档 / 标签 / 文章页按需加载，`marked` 也在这块 chunk 里：
+
+- `fetchRemotePosts()`：`/api/posts` → `Post[]`（Markdown 用 `marked` 渲染，外链加 `target`/`rel`）
+- `fetchRemotePost(slug)`：单篇回退（静态没有就去 D1 找）
+- `getAllPosts()`：构建期 `src/generated/posts.json` + 后台文章合并、去重、按日期倒序
+- 后台文章没填封面 → `coverDataUrl()` 现场拼一张 1200×630 SVG（纸色底 + 标题 + 拾遗笺印章）
+- 字数 / 阅读时间：按纯文本中文字符 + 英文单词数估算（和构建脚本同口径）
+
+## 后台界面
+
+- 未登录 → 「后台需要先登录」+ 去登录（`/login?next=/admin.html`）
+- 已登录但不是管理员 → 提示当前账号 + 切换账号
+- 管理员：文章列表（日期、标题、slug、标签、草稿标记、编辑 / 删除）+「新建文章」按钮
+  - 列表下方注明构建期文章（只读，发布走 `npm run publish`）
+  - 编辑器：标题、slug、日期、摘要、标签、封面、草稿开关、Markdown 正文
+  - 保存 → `POST /api/posts` → 回列表并提示；删除 → `DELETE /api/posts?slug=`
+- 入口：侧边栏「功能 · 后台」（管理员才显示）、`/login` 账号面板「后台」按钮
+
+## 限制
+
+- `sitemap.xml` / `feed.xml` 仍是构建期生成的静态文件，不含后台文章（要进 feed/sitemap 就把文章写成 `content/posts/*.md` 再 `npm run publish`）
+- 统计页 / 页脚字数只算构建期文章

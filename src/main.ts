@@ -6,14 +6,15 @@ import "./styles/glass.css";
 import "./styles/layout.css";
 
 import { escapeHtml } from "./lib/dom";
-import { posts, postUrl } from "./lib/posts";
+import { postUrl, type Post } from "./lib/posts";
+import { getAllPosts } from "./lib/dynamic-posts";
 import { initCommon } from "./lib/boot";
 
-function renderHero(): void {
+function renderHero(list: Post[]): void {
   const hero = document.getElementById("hero");
   if (!hero) return;
 
-  const first = posts[0];
+  const first = list[0];
   if (!first) {
     hero.innerHTML = `<p class="hero__lead">书房刚收拾出来，第一篇文章还在路上。</p>`;
     return;
@@ -32,13 +33,13 @@ function renderHero(): void {
   `;
 }
 
-function renderList(): void {
-  const list = document.getElementById("list");
-  if (!list) return;
+function renderList(list: Post[]): void {
+  const listEl = document.getElementById("list");
+  if (!listEl) return;
 
-  const rest = posts.slice(1);
+  const rest = list.slice(1);
   if (!rest.length) {
-    list.innerHTML = `<p class="list__lead">下面还没有更多文章。</p>`;
+    listEl.innerHTML = `<p class="list__lead">下面还没有更多文章。</p>`;
     return;
   }
 
@@ -60,9 +61,14 @@ function renderList(): void {
     })
     .join("");
 
-  list.innerHTML = `<ol class="list__items">${items}</ol>`;
+  listEl.innerHTML = `<ol class="list__items">${items}</ol>`;
 }
 
-renderHero();
-renderList();
+async function init(): Promise<void> {
+  const list = await getAllPosts();
+  renderHero(list);
+  renderList(list);
+}
+
+void init();
 initCommon("home");

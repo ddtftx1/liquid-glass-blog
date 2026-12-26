@@ -30,10 +30,10 @@ function hasMailer(env: CommentEnv): boolean {
 }
 
 function messageBody(code: string, siteUrl: string): { subject: string; text: string; html: string } {
-  const subject = `拾笺 · 邮箱验证码 ${code}`;
-  const text = `你的拾笺验证码是 ${code}，10 分钟内有效。\n如果不是你本人操作，忽略这封邮件就好。\n${siteUrl}`;
+  const subject = `拾遗笺 · 邮箱验证码 ${code}`;
+  const text = `你的拾遗笺验证码是 ${code}，10 分钟内有效。\n如果不是你本人操作，忽略这封邮件就好。\n${siteUrl}`;
   const html = `<div style="font-family:Georgia,'Songti SC',serif;line-height:1.7;color:#211c15">
-  <p style="font-size:20px;margin:0 0 12px">拾笺 · 邮箱验证</p>
+  <p style="font-size:20px;margin:0 0 12px">拾遗笺 · 邮箱验证</p>
   <p style="margin:0 0 8px">你的验证码是：</p>
   <p style="font-size:30px;letter-spacing:6px;font-weight:600;margin:0 0 14px">${code}</p>
   <p style="margin:0;color:#7a6f61;font-size:13px">10 分钟内有效。如果不是你本人操作，忽略这封邮件就好。</p>

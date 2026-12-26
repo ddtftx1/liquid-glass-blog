@@ -10,6 +10,7 @@ import { escapeHtml } from "./lib/dom";
 import { mountComments } from "./lib/comments";
 import { initPostExtras } from "./lib/post-extras";
 import { posts, postUrl, type Post } from "./lib/posts";
+import { fetchRemotePost, getAllPosts } from "./lib/dynamic-posts";
 import { initCommon } from "./lib/boot";
 
 const head = document.getElementById("post-head");
@@ -87,9 +88,9 @@ async function initViews(slug: string): Promise<void> {
   }
 }
 
-function renderSiblings(post: Post): void {
+function renderSiblings(post: Post, list: Post[]): void {
   if (!siblings) return;
-  const asc = [...posts].sort((a, b) => a.date.localeCompare(b.date));
+  const asc = [...list].sort((a, b) => a.date.localeCompare(b.date));
   const index = asc.findIndex((p) => p.slug === post.slug);
   const older = index > 0 ? asc[index - 1] : null;
   const newer = index >= 0 && index < asc.length - 1 ? asc[index + 1] : null;
@@ -113,7 +114,7 @@ function renderSiblings(post: Post): void {
 }
 
 function renderMissing(): void {
-  document.title = "没找到文章 · 拾笺";
+  document.title = "没找到文章 · 拾遗笺";
   if (siblings) siblings.hidden = true;
   if (head) {
     head.innerHTML = `
@@ -127,17 +128,18 @@ function renderMissing(): void {
   document.getElementById("comments")?.remove();
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const slug = new URLSearchParams(window.location.search).get("slug") ?? "";
-  const post = posts.find((p) => p.slug === slug);
+  let post: Post | null = posts.find((p) => p.slug === slug) ?? null;
+  if (!post && slug) post = await fetchRemotePost(slug);
 
   if (!post) {
     renderMissing();
   } else {
-    const pageTitle = `${post.title} · 拾笺`;
+    const pageTitle = `${post.title} · 拾遗笺`;
     document.title = pageTitle;
     setMetaDescription(post.summary);
-    setMeta("property", "og:site_name", "拾笺");
+    setMeta("property", "og:site_name", "拾遗笺");
     setMeta("property", "og:title", pageTitle);
     setMeta("property", "og:type", "article");
     setMeta("property", "og:url", window.location.href);
@@ -150,7 +152,9 @@ function main(): void {
       body.innerHTML = post.html;
       initPostExtras(body);
     }
-    renderSiblings(post);
+
+    const all = await getAllPosts();
+    renderSiblings(post, all);
   }
 
   // 放在 renderMissing 之后：没有评论区时 dock 的「评」才会被隐藏
@@ -162,4 +166,4 @@ function main(): void {
   }
 }
 
-main();
+void main();

@@ -1,4 +1,4 @@
-# Liquid Glass 个人博客 · 拾笺
+# Liquid Glass 个人博客 · 拾遗笺
 
 > 风格：iOS 26 Liquid Glass 悬浮液态玻璃 —— 克制、高级、可读。
 > 原则：玻璃是**离散悬浮的几张面板**，不是整页磨砂；文字永远在玻璃之上。
@@ -7,17 +7,20 @@
 
 ## 功能
 
-- **多页入口**：`index.html` / `post.html?slug=xxx` / `archive.html` / `tags.html` / `talks.html` / `friends.html` / `moments.html` / `music.html` / `stats.html` / `guestbook.html` / `login.html` / `about.html` / `404.html`，纯静态托管零配置
+- **多页入口**：`index.html` / `post.html?slug=xxx` / `archive.html` / `tags.html` / `talks.html` / `friends.html` / `moments.html` / `music.html` / `stats.html` / `guestbook.html` / `login.html` / `admin.html` / `about.html` / `404.html`，纯静态托管零配置
+- **导航**：顶栏只留「说说 / 关于」+ 主题切换 + 侧边栏按钮（窄屏不再挤压）；侧边栏抽屉收拢全部页面入口（文章 / 归档 / 标签 / 说说 / 友链 / 关于）、更多（订阅 / 朋友圈 / 音乐 / 统计 / 留言 / 开往）和功能（换壁纸 / 登录 / 账号 / 后台）；页脚只留站名一行
+- **后台 `/admin`**：只有博主能进；写文章、改文章（标题、slug、日期、摘要、标签、封面、草稿、Markdown 正文）、删文章，存 D1 `posts` 表，保存后首页 / 归档 / 标签 / 文章页马上能看到（`functions/api/posts.ts` + `src/lib/dynamic-posts.ts`）
 - **阅读体验**：深浅色双主题（首次跟随系统、切换后记住）、命令面板搜索（Ctrl/⌘+K 或 `/`）、本页目录、阅读进度条、图片灯箱、代码块复制
 - **其它页面**：归档（按年）、标签、说说（`content/talks.json`）、友链（`content/friends.json`）、朋友圈（友链 RSS 近 15 天聚合）、音乐（`content/music.json` 静态歌单）、统计（建站统计 / 创作日历热力图 / 字数增长 / 提交折线图 / 服务状态）；文章页显示阅读量与 git 修改次数；页脚累计字数（见 `docs/08-merge-plan.md`）
-- **文章封面**：构建时按标题 / 标签自动生成 1200×630 SVG（`public/covers/<slug>.svg`，雨 / 茶 / 书 / 鲸 图案 + 拾笺印章 + 「文 / ddtftx1」），front-matter 写 `cover:` 可换成自己的图
+- **文章封面**：构建时按标题 / 标签自动生成 1200×630 SVG（`public/covers/<slug>.svg`，雨 / 茶 / 书 / 鲸 图案 + 拾遗笺印章 + 「文 / ddtftx1」），front-matter 写 `cover:` 可换成自己的图
 - **账号与评论区**：Cloudflare Pages Functions + D1（`functions/api/*`）：邮箱验证码注册 / 登录（6 位码、10 分钟有效、60 秒重发冷却）、密码登录、GitHub 设备码登录、可配置的 Google OAuth；**登录后才能评论**（2–1000 字、10 秒冷却、一层回复、本人 / 博主可删）；留言板复用同一套。独立登录页 `/login`（`?next=` 登录后跳回），第三方登录后提示绑定邮箱与设置密码
-- **管理员（博主）**：按 `ADMIN_NAME` / `ADMIN_EMAIL`（ddtftx1@outlook.com）/ `ADMIN_GITHUB`（ddtftx1）识别，评论带「博主」徽章、可删任何评论
+- **管理员（博主）**：账号名 `AdroitHare8579`；按 `ADMIN_NAME`（AdroitHare8579）/ `ADMIN_EMAIL`（ddtftx1@outlook.com）/ `ADMIN_GITHUB`（ddtftx1）识别，评论带「博主」徽章、可删任何评论，能进 `/admin` 后台
+- **关于页**：内容同步自 GitHub 公开主页（`github.com/ddtftx1` 的 README：仓库、技术栈、工作方式、联系），只写公开信息
 - **Liquid Glass 三层 UI**：壁纸层 L3、离散玻璃面板 L2（每页 ≤ 6 桌面 / ≤ 4 移动）、内容层 L1；支持 `backdrop-filter` 降级与 `prefers-reduced-transparency`
 - **字体自托管**：Noto Serif / Sans SC 子集（`public/fonts/*.woff2`，约 0.6 MB + 0.8 MB），不依赖外网字体 CDN；缺字回退系统字体，文章用字变多时 `npm run fonts` 重新裁
 - **订阅 / SEO**：构建时生成 `feed.xml`（RSS 2.0）、`sitemap.xml`、`robots.txt`（绝对地址由 `SITE_URL` 决定）
 - **文章**：`content/posts/*.md`（front-matter + Markdown），构建期渲染为 `src/generated/posts.json`，运行时零 markdown 依赖
-- **壁纸**：**多选提供商**（本地 / 必应每日 / 摄影随机 / 二次元 / Wallhaven / Unsplash）+ **横屏 · 竖屏 · 任意**方向开关，勾选多个时每次随机挑一个；弹层里还有模糊 / 压暗滑杆、缓慢缩放（Ken Burns）、每 5/15/30/60 分钟自动换、纯渐变模式（偏好存 `localStorage.wp:prefs`）。后端 `api/wallpaper.ts` 统一超时/缓存/SFW 过滤，浏览器直连不了图时自动走同源图片代理
+- **壁纸**：**多选提供商**（本地 / 必应每日 / 摄影随机 / 二次元 / Wallhaven / Unsplash）+ **横屏 · 竖屏 · 任意**方向，勾选多个时每次随机挑一个；设置面板是从右侧滑出的抽屉（参考 moyingyilang 的外观设置：来源复选行、方向单选、模糊 / 压暗滑杆、缓慢缩放 / 纯渐变开关、自动换间隔下拉，底部「换一张壁纸 / 只看壁纸 / 恢复默认」）；「只看壁纸」是全屏查看器，带上一张 / 下一张 / 下载 / 关闭（偏好存 `localStorage.wp:prefs`）。后端 `api/wallpaper.ts` 统一超时/缓存/SFW 过滤，浏览器直连不了图时自动走同源图片代理
 - **Anti-PPT**：正文阅读宽 680–720px，行高 1.75，唯一彩色 `#C8A27A`，不用蓝紫渐变、不用 emoji、不做三列卡片
 
 ## 快速开始
@@ -72,6 +75,7 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 - 构建脚本会校验 slug 唯一、date 格式，自动算字数与阅读时间、生成封面 SVG，外链统一加 `target="_blank" rel="noopener noreferrer"`
 - `npm run publish` 等价于 `scripts/publish.sh`：source `~/.bashrc`（Cloudflare token）→ Termux 的 workerd 补丁 → `npm run build` → `git add/commit/push` → `npx wrangler pages deploy dist --project-name 1 --branch main`
 - 只想构建不发布：`npm run build`；只更新内容数据：`npm run content`
+- **网页后台**：用博主账号登录后打开 `/admin`（侧边栏「后台」也有入口），直接写 / 改 / 删文章，存 D1 `posts` 表，保存即生效（不用重新构建）；文章页、首页、归档、标签会自动把后台文章和构建期文章合在一起。构建期文章（`content/posts/*.md`）在后台只读
 
 ## 目录结构
 
@@ -79,17 +83,19 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 ├─ index.html / post.html / about.html / 404.html          主入口
 ├─ archive.html / tags.html / talks.html / friends.html    归档 / 标签 / 说说 / 友链
 ├─ moments.html / music.html / stats.html                  朋友圈 / 音乐 / 统计
-├─ guestbook.html / login.html                             留言板 / 登录与账号
+├─ guestbook.html / login.html / admin.html             留言板 / 登录与账号 / 后台
 ├─ functions/api/                                          Cloudflare Pages Functions
 │  ├─ _utils.ts         Cookie / 会话 / PBKDF2 密码哈希 / 当前用户
 │  ├─ _mail.ts          发验证码（Resend 或 Cloudflare Email Sending）
 │  ├─ auth.ts           邮箱验证码 / 密码 / GitHub 设备码 / Google OAuth / 绑定邮箱 / 设密码
 │  ├─ comments.ts       评论与留言（GET/POST/DELETE）
+│  ├─ posts.ts          后台文章 CRUD（D1 posts 表，写操作仅管理员）
 │  ├─ views.ts          阅读量
 │  └─ wallpaper.ts      壁纸 Function 入口 → 调 api/wallpaper.ts
 ├─ api/wallpaper.ts       壁纸多源代理（Vercel / Cloudflare Pages 共用）
-├─ db/schema.sql           D1 建表（users / sessions / email_codes / comments / views）
-├─ db/migrate-2026-12-email.sql   老库升级 SQL
+├─ db/schema.sql           D1 建表（users / sessions / email_codes / comments / views / posts）
+├─ db/migrate-2026-12-email.sql   老库升级 SQL（users 加邮箱列 + email_codes）
+├─ db/migrate-2026-12-posts.sql   老库升级 SQL（posts 表）
 ├─ wrangler.toml           Pages 配置：D1 绑定 + [vars]
 ├─ content/posts/*.md                   文章源文件
 ├─ content/{talks,friends,music}.json   说说 / 友链 / 歌单
@@ -108,24 +114,25 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 │  ├─ main.ts / post.ts / about.ts / notfound.ts   页面入口脚本
 │  ├─ archive.ts / tags.ts / talks.ts / friends.ts  归档 / 标签 / 说说 / 友链入口
 │  ├─ moments.ts / music.ts / stats.ts               朋友圈 / 音乐 / 统计入口
-│  ├─ guestbook.ts / login.ts                        留言板 / 登录页入口
+│  ├─ guestbook.ts / login.ts / admin.ts             留言板 / 登录页 / 后台入口
 │  ├─ data/site.ts                       站点名、壁纸源清单
 │  ├─ lib/wallpaper/{index,local,remote,preload,meta,types}.ts
-│  ├─ lib/{comments,login,shell,posts,dom,overscroll,wallpaper-ui}.ts
+│  ├─ lib/{comments,login,admin,shell,posts,dynamic-posts,dom,overscroll,wallpaper-ui}.ts
 │  ├─ lib/{boot,theme,search,post-extras,site-stats}.ts   主题 / 命令面板搜索 / 文章增强 / 页脚统计
 │  ├─ lib/{chart,analytics,egg}.ts       折线图 / Umami 统计 / 小彩蛋
 │  ├─ lib/wallpaper/prefs.ts            壁纸体验项偏好
-│  └─ styles/{fonts,tokens,base,wallpaper,glass,layout,post,login,artalk-override}.css
+│  └─ styles/{fonts,tokens,base,wallpaper,glass,layout,post,login,admin,artalk-override}.css
 ├─ artalk/{.env.example,docker-compose.yml}   旧的 Artalk 配置（已不用，留作参考）
-├─ docs/                                 设计规格（01~09）
+├─ docs/                                 设计规格（01~10）
 └─ vercel.json
 ```
 
 ## 壁纸：多选提供商 + 横竖屏
 
 - 源清单在 `src/data/site.ts` 的 `wallpaper.sources`：`local` 本地默认图、`bing` 必应每日、`picsum` 摄影随机（Lorem Picsum）、`nekos` 二次元（nekos.best，**只有竖图**）、`wallhaven`（SFW）、`unsplash`（需服务端配 `UNSPLASH_ACCESS_KEY`）
-- 弹层里可以**多选**源（也可以点「全选 · 完全随机」），点「换一张」时在勾选的源里随机排序后依次试，谁先成谁上 → 每个勾选的源机会均等
-- 方向：**横屏 / 竖屏 / 任意**。只有竖图的源在横屏下会标灰划掉；勾它会把方向自动切到竖屏
+- 设置抽屉里可以**多选**源（也可以点「全选 · 完全随机」），点「换一张壁纸」时在勾选的源里随机排序后依次试，谁先成谁上 → 每个勾选的源机会均等
+- 方向：**横屏 / 竖屏 / 任意**。只有竖图的源在横屏下会划线；勾它会把方向自动切到竖屏
+- 「只看壁纸」：全屏查看当前壁纸（上一张 / 下一张 / 下载 / 关闭），手机上也好看
 - 选择写入 `localStorage.wp`（`{ sources: [...], orientation, url, ... }`），下次进站沿用；跨页复用同一张图不重复淡入
 - 失败链：勾选的源全挂 → 本地默认图兜底；浏览器直连图片失败（被墙/防盗链/WebView 拦截）→ 自动退到同源图片代理 `/api/wallpaper?img=<url>`
 - 接口契约：
@@ -146,7 +153,7 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 - 新文章里出现子集外的生僻字 → 回退系统字体；想把新字补进子集就 `npm run fonts`
 - **feed.xml / sitemap.xml / robots.txt**：`npm run build`（或 `npm run content`）时由 `scripts/build-content.mjs` 写入 `public/`；RSS 只输出摘要；绝对地址取 `SITE_URL`（默认 `https://mydesktop2026.dpdns.org`）
 - **404**：`404.html` 独立入口，不存在的路径由它兜底
-- **页脚**：所有页面统一有「拾笺 · 一个人的书房 / 订阅 · 朋友圈 · 音乐 · 统计 · 留言 · 开往 · 换壁纸」
+- **页脚**：所有页面只留「拾遗笺 · 一个人的书房」一行（+ 篇数 / 字数小统计）；原来的订阅 / 朋友圈 / 音乐 / 统计 / 留言 / 开往 / 换壁纸入口都挪进了侧边栏
 
 ## 统计 / 朋友圈 / 音乐 / 开往 / 彩蛋
 
@@ -162,7 +169,7 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 
 细节见 [docs/09-accounts.md](docs/09-accounts.md)。要点：
 
-- **登录页 `/login`**：导航栏「登录」入口（登录后变「账号」）；未登录时第三方按钮 + 邮箱验证码 / 密码登录；`?next=` 登录后跳回原页面；登录后显示账号面板（绑定邮箱、设置 / 修改密码）。评论区的「登录 / 注册」按钮也跳这里
+- **登录页 `/login`**：侧边栏「登录 / 账号」入口（登录后显示「账号 · 名字」）；未登录时第三方按钮 + 邮箱验证码 / 密码登录；`?next=` 登录后跳回原页面；登录后显示账号面板（绑定邮箱、设置 / 修改密码、博主多一个「后台」按钮）。评论区的「登录 / 注册」按钮也跳这里
 - **邮箱验证码注册 / 登录**：`send-code` 发 6 位码（10 分钟、60 秒冷却、10 分钟 ≤ 5 封），`verify` 时新邮箱自动注册、老邮箱直接登录；昵称选填（不填从邮箱前缀生成）
 - **第三方登录**：GitHub 设备码（只需要 `GITHUB_CLIENT_ID`，默认用 GitHub CLI 的公开 client_id，不用 secret）；Google OAuth 需配 `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`（重定向地址 `https://mydesktop2026.dpdns.org/api/auth?action=google-callback`）。第三方登录直接注册并登录，随后提示「推荐绑定邮箱并设置密码」
 - **密码**：PBKDF2-SHA256（100k 次、随机盐）；登录后可在 `/login` 设置 / 修改；原来有密码要先验原密码
@@ -222,6 +229,7 @@ npx wrangler pages deploy dist --project-name 1 --branch main   # 需要 CLOUDFL
 | [docs/07-no-ppt.md](docs/07-no-ppt.md) | 如何避免 PPT 感（黑白清单） |
 | [docs/08-merge-plan.md](docs/08-merge-plan.md) | 功能合并方案（参照 upxuu / moyingyilang） |
 | [docs/09-accounts.md](docs/09-accounts.md) | 账号与评论区：接口、数据表、第三方登录、管理员、发信 |
+| [docs/10-admin.md](docs/10-admin.md) | 后台 `/admin`：posts 表、`/api/posts` 接口、网页写文章 |
 
 ## 维护
 

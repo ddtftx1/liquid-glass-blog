@@ -23,7 +23,7 @@
 
 | 变量 | 值 / 占位符 | 说明 |
 | --- | --- | --- |
-| `ATK_SITE_DEFAULT` | `拾笺` | 站点名（与前端 `site` 参数一致！） |
+| `ATK_SITE_DEFAULT` | `拾遗笺` | 站点名（与前端 `site` 参数一致！） |
 | `ATK_SITE_URL` | `https://blog.example.com` | 博客主站地址 |
 | `ATK_TRUSTED_DOMAINS` | `https://blog.example.com` | 可信来源；多个用空格分隔 |
 | `ATK_TIMEZONE` | `Asia/Shanghai` | 应用时区（改后需完整重启容器） |

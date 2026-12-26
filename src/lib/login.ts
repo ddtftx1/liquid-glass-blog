@@ -191,6 +191,7 @@ export function mountLogin(): void {
       </section>
       <div class="login__foot">
         <a class="login__btn login__btn--go" href="${escapeHtml(next)}">继续 →</a>
+        ${u.role === "admin" ? `<a class="login__btn" href="/admin.html">后台</a>` : ""}
       </div>`;
   }
 

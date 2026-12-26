@@ -47,7 +47,7 @@ gh repo create ddtftx1/liquid-glass-blog --public --source=. --remote=origin --p
    | `UNSPLASH_ACCESS_KEY` | `<Unsplash Access Key>`（可选，不填则 unsplash 源自动禁用） |
    | `WALLHAVEN_API_KEY` | `<可选，SFW 不需要>` |
    | `VITE_COMMENTS_SERVER` | `https://comments.example.com` |
-   | `VITE_COMMENTS_SITE` | `拾笺` |
+   | `VITE_COMMENTS_SITE` | `拾遗笺` |
    | `SITE_URL` | `https://blog.example.com`（构建期用，生成 feed/sitemap/robots 的绝对链接；不配默认 `https://mydesktop2026.dpdns.org`） |
 4. Deploy → 得到 `xxx.vercel.app`。
 

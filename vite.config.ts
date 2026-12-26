@@ -59,6 +59,7 @@ export default defineConfig({
         stats: path.resolve(root, "stats.html"),
         guestbook: path.resolve(root, "guestbook.html"),
         login: path.resolve(root, "login.html"),
+        admin: path.resolve(root, "admin.html"),
         notfound: path.resolve(root, "404.html"),
       },
     },

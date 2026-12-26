@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>关于 · 拾笺</title>
-  <meta name="description" content="关于拾笺：一个人的书房，写一点读书、排版和慢下来的事。">
+  <title>关于 · 拾遗笺</title>
+  <meta name="description" content="关于拾遗笺：一个人的书房，写一点读书、排版和慢下来的事。">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="alternate" type="application/rss+xml" title="拾笺" href="/feed.xml">
+  <link rel="alternate" type="application/rss+xml" title="拾遗笺" href="/feed.xml">
   <script src="/theme-boot.js"></script>
   <script type="module" src="/src/about.ts"></script>
 </head>
@@ -19,16 +19,13 @@
   </div>
 
   <header class="nav panel panel--pill" data-panel>
-    <a class="nav__brand" href="/">拾笺</a>
+    <a class="nav__brand" href="/">拾遗笺</a>
     <nav class="nav__links" aria-label="主导航">
-      <a href="/" data-nav="home">文章</a>
-      <a href="/archive.html" data-nav="archive">归档</a>
-      <a href="/tags.html" data-nav="tags">标签</a>
       <a href="/talks.html" data-nav="talks">说说</a>
-      <a href="/friends.html" data-nav="friends">友链</a>
       <a href="/about.html" data-nav="about">关于</a>
     </nav>
     <button class="nav__theme" type="button" data-theme-toggle aria-label="切换深浅色" title="切换深浅色">暗</button>
+    <button class="nav__menu" type="button" data-sidebar-open aria-label="打开侧边栏" title="侧栏">侧栏</button>
   </header>
 
   <main class="main main--about" id="main">
@@ -37,39 +34,113 @@
         <img class="about__avatar" src="https://avatars.githubusercontent.com/u/308030053?v=4" alt="ddtftx1 的头像" width="72" height="72" onerror="this.onerror=null;this.src='/avatar.svg'">
         <div>
           <h1>关于</h1>
-          <p class="about__lead">拾笺：一个人的书房。写一点读书、排版和慢下来的事。</p>
+          <p class="about__lead">拾遗笺：一个人的书房。写一点读书、排版和慢下来的事。</p>
         </div>
       </div>
-      <p>我是 ddtftx1，这里是我的个人博客「拾笺」。平常写一些有趣的开源项目，晚上把读书和生活里慢下来的部分写在这里。文章不长，更新不快，希望每一篇都值得再看一眼。</p>
-      <p>喜欢读书、排版、原神，偶尔在多邻国上下国际象棋。这里没有算法推荐，只有一条按时间排好的线。</p>
+      <p class="about__quote">我关心的是「这东西到底怎么跑起来的」，不是「它看起来好不好」。</p>
+      <p>我是 AdroitHare8579（GitHub：<a href="https://github.com/ddtftx1" target="_blank" rel="noopener noreferrer">ddtftx1</a>）。这里是我的个人博客「拾遗笺」——一个人的书房，放一点读书、排版和慢下来的东西。下面这些介绍来自我的 GitHub 公开主页。</p>
       <div class="about__meta">
-        <p><span class="about__k">博主</span>ddtftx1</p>
-        <p><span class="about__k">坐标</span>中国 · 江西</p>
+        <p><span class="about__k">名字</span>AdroitHare8579</p>
         <p><span class="about__k">GitHub</span><a href="https://github.com/ddtftx1" target="_blank" rel="noopener noreferrer">github.com/ddtftx1</a></p>
-        <p><span class="about__k">源码</span><a href="https://github.com/ddtftx1/liquid-glass-blog" target="_blank" rel="noopener noreferrer">liquid-glass-blog</a></p>
-        <p><span class="about__k">本站</span>Vite + 原生 TypeScript；评论与账号是 Cloudflare Pages Functions + D1 自建；壁纸走可替换的 adapter。页面和功能是大肥鱼（DeepSeek 小鲸鱼）帮我一起搭的。</p>
+        <p><span class="about__k">坐标</span>中国 · 江西</p>
+        <p><span class="about__k">邮箱</span><a href="mailto:ddtftx1@outlook.com">ddtftx1@outlook.com</a></p>
+        <p><span class="about__k">本站源码</span><a href="https://github.com/ddtftx1/liquid-glass-blog" target="_blank" rel="noopener noreferrer">liquid-glass-blog</a></p>
       </div>
-      <p class="about__weak">评论用邮箱验证码、密码或 GitHub 登录后就能发。博主的账号认 GitHub <a href="https://github.com/ddtftx1" target="_blank" rel="noopener noreferrer">@ddtftx1</a> 和邮箱 <code>ddtftx1@outlook.com</code>。</p>
+
+      <h2 class="about__h">仓库</h2>
+
+      <section class="about__sec">
+        <h3>Termux 工具链</h3>
+        <ul class="about__repos">
+          <li>
+            <a href="https://github.com/ddtftx1/trux-toolbox-core" target="_blank" rel="noopener noreferrer">trux-toolbox-core</a>
+            <p>主包。面向 Termux 的终端工具箱：文件管理（多选/复制剪切/归档详情）、8 个包管理器换源（TCP 并发测速、备份 5 份、可回滚）、Ping（ICMP 优先、TCP 回退）、DNS（8 种记录、UDP/TCP/DoH）、4 段并发续传下载（ETag 校验、<code>.truxpart</code> 原子落盘）、附加包 manifest 调用。全键盘操作，中文输入法开着也能用。</p>
+          </li>
+          <li>
+            <a href="https://github.com/ddtftx1/trux-toolbox-plugin-filemanager-ext" target="_blank" rel="noopener noreferrer">trux-toolbox-plugin-filemanager-ext</a>
+            <p>文件管理器附加包（manifest 名 <code>filemanager-ext</code>，界面显示「文件扩展」，v0.1.0）：扩展格式归档 / MD5·SHA 校验 / SAF 本地存储。</p>
+          </li>
+        </ul>
+        <p class="about__weak">架构约定：主包不扩张，一个功能域一个附加包，附加包语言无关。</p>
+      </section>
+
+      <section class="about__sec">
+        <h3>本地模型工具链</h3>
+        <ul class="about__repos">
+          <li>
+            <a href="https://github.com/ddtftx1/ggufmm" target="_blank" rel="noopener noreferrer">ggufmm</a>
+            <p>GGUF 模型管理器（v0.2.1，Python ≥ 3.11，零第三方依赖）：三级下钻 TUI 浏览与筛选、断点续传下载。只消费静态 <code>catalog.json</code>，索引查询零网络请求，不受上游限流影响。</p>
+          </li>
+          <li>
+            <a href="https://github.com/ddtftx1/gguf-catalog" target="_blank" rel="noopener noreferrer">gguf-catalog</a>
+            <p>ggufmm 的静态数据源：从 hf-mirror 抓元数据生成 <code>catalog.json</code>，只作为 Release 资产分发，<code>main</code> 不存目录本体。刷新走两道闸门（每周一 cron + 7 天内不重复抓取），串行请求并限速，429/503 按 <code>RateLimit</code> 头等待重试。</p>
+          </li>
+        </ul>
+        <p class="about__weak">两个仓库是配套的：前者生产数据，后者消费数据，都不实时打 HuggingFace。</p>
+      </section>
+
+      <section class="about__sec">
+        <h3>安全研究</h3>
+        <ul class="about__repos">
+          <li>
+            <a href="https://github.com/ddtftx1/xiaodu-qinghe-v20-security-audit" target="_blank" rel="noopener noreferrer">xiaodu-qinghe-v20-security-audit</a>
+            <p>小度青禾学习手机 V20（Android 12 / 展锐 UMS9230）非官方系统应用安全审计：130 个系统 APK、3204 个组件记录、2262 个导出组件、26 个有效漏洞（17 个独立根因），附 PoC 与 CVE-2024-31317 可用性评估。仅用于授权安全研究。</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="about__sec">
+        <h3>图形与游戏</h3>
+        <ul class="about__repos">
+          <li>
+            <a href="https://github.com/ddtftx1/127M-Token-Maze" target="_blank" rel="noopener noreferrer">127M-Token-Maze</a>
+            <p>3D 第一人称迷宫（Three.js + 原生 JS，无外部模型与贴图，纹理与音效全部由代码生成）。所有代码与提示词均由 AI 编写，人只负责提需求、测试、截图报错、按回车。账面成本 ¥405.0087 / 773,210,830 Tokens。<a href="https://3dgames.mydesktop2026.dpdns.org" target="_blank" rel="noopener noreferrer">在线体验</a></p>
+          </li>
+          <li>
+            <a href="https://github.com/ddtftx1/-mc-zhengren-java" target="_blank" rel="noopener noreferrer">-mc-zhengren-java</a>
+            <p>「整人大师 × 精神污染」——Minecraft 1.20.1 / Fabric 整人模组：2000 个整人事件、29 大分类、6 档残酷等级（新增「绝望」）、5 件精神污染神器、交互型整活回调。由 zhengren 与 mindbreak 合并而来，共用一套事件表、调度器与配置。</p>
+          </li>
+          <li>
+            <a href="https://github.com/ddtftx1/mindbreak-1.0.0" target="_blank" rel="noopener noreferrer">mindbreak-1.0.0</a>
+            <p>「精神污染 Mindbreak」——Minecraft 1.21.1 + Fabric 纯服务端整蛊模组，平均每 8～25 秒触发一次，不真让游戏崩溃。其内容已并入 <code>-mc-zhengren-java</code>（移植到 1.20.1 / Java 17）。</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="about__sec">
+        <h3>工具</h3>
+        <ul class="about__repos">
+          <li>
+            <a href="https://github.com/ddtftx1/mixbox" target="_blank" rel="noopener noreferrer">mixbox</a>
+            <p>多算法图片混淆 / 解混淆启动器（v0.3.0，Python ≥ 3.9）：TUI 里选算法、选图、跑。只负责调度，算法由可插拔的后端实现，仓库内自带后端。</p>
+          </li>
+        </ul>
+      </section>
+
+      <h2 class="about__h">技术栈</h2>
+      <div class="about__meta about__meta--tight">
+        <p><span class="about__k">语言</span>Go、Java、Python、JavaScript、Shell、Smali、AIDL、CSS/HTML</p>
+        <p><span class="about__k">方向</span>Termux TUI（bubbletea）、Android 组件审计与 PoC、Fabric / Minecraft 模组、Three.js 前端、本地 GGUF 模型工具链</p>
+        <p><span class="about__k">工程</span>GitHub Actions 构建与发布、deb 打包、Git 工作流、口径对账脚本</p>
+      </div>
+
+      <h2 class="about__h">工作方式</h2>
+      <ol class="about__rules">
+        <li><strong>不接未经核实的结论。</strong>定级、可用性、兼容性都以实测结果为准；主链不成立就写成「不成立」，不硬凑。</li>
+        <li><strong>文档先于代码。</strong>命名、目录、接口边界这类结构性决策先落文档再动手。</li>
+        <li><strong>误判要回调并留痕。</strong>定级错了就改回来，保留修改记录，不悄悄删。</li>
+        <li><strong>口径可对账。</strong>文档里写的数量、版本、状态，必须能对上脚本输出或提交记录。</li>
+      </ol>
+
+      <h2 class="about__h">联系</h2>
+      <p>邮箱：<a href="mailto:ddtftx1@outlook.com">ddtftx1@outlook.com</a> · GitHub Issue 优先，任何仓库都可以开。</p>
+
+      <p class="about__weak">以上内容来自我的 GitHub 公开主页；「拾遗笺」的页面与功能，是大肥鱼（DeepSeek 小鲸鱼）帮我一起搭的。</p>
     </section>
   </main>
 
   <footer class="foot">
-    <p class="foot__note">拾笺 · 一个人的书房</p>
-    <p class="foot__links">
-      <a class="foot__link" href="/feed.xml">订阅</a>
-      <span class="foot__sep" aria-hidden="true">·</span>
-      <a class="foot__link" href="/moments.html">朋友圈</a>
-      <span class="foot__sep" aria-hidden="true">·</span>
-      <a class="foot__link" href="/music.html">音乐</a>
-      <span class="foot__sep" aria-hidden="true">·</span>
-      <a class="foot__link" href="/stats.html">统计</a>
-      <span class="foot__sep" aria-hidden="true">·</span>
-      <a class="foot__link" href="/guestbook.html">留言</a>
-      <span class="foot__sep" aria-hidden="true">·</span>
-      <a class="foot__link" href="https://www.travellings.cn/go.html" target="_blank" rel="noopener noreferrer" title="开往 · 独立博客之旅">开往</a>
-      <span class="foot__sep" aria-hidden="true">·</span>
-      <button class="foot__link" type="button" data-wallpaper-open aria-haspopup="dialog">换壁纸</button>
-    </p>
+    <p class="foot__note">拾遗笺 · 一个人的书房</p>
   </footer>
 
   <nav class="dock panel panel--pill" aria-label="快捷操作">

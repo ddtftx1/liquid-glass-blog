@@ -57,7 +57,7 @@ function playWhale(): void {
 export function initEasterEgg(): void {
   try {
     console.log(
-      "%c拾笺",
+      "%c拾遗笺",
       "font-size:16px;color:#C8A27A;letter-spacing:.08em",
       "\n书页底下有条大肥鱼。↑↑↓↓←→←→BA 能把它叫出来。",
     );

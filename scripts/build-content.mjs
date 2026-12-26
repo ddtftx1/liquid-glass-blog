@@ -167,21 +167,22 @@ function buildCoverSvg(post) {
   const ruleY = startY + (lines.length - 1) * lineHeight + 38;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="${escapeXml(post.title)} · 封面">
-  <title>${escapeXml(post.title)} · 拾笺</title>
+  <title>${escapeXml(post.title)} · 拾遗笺</title>
   <rect width="1200" height="630" fill="${p.bg}"/>
   <rect x="40" y="40" width="1120" height="550" fill="none" stroke="${p.line}" stroke-width="1.5"/>
-  <text x="76" y="88" ${sans} font-size="18" letter-spacing="6" fill="${p.soft}">拾笺 · 文章</text>
+  <text x="76" y="88" ${sans} font-size="18" letter-spacing="6" fill="${p.soft}">拾遗笺 · 文章</text>
   <text x="1124" y="88" text-anchor="end" ${mono} font-size="17" letter-spacing="3" fill="${p.soft}">${escapeXml(post.date.replaceAll("-", " / "))}</text>
   <line x1="76" y1="108" x2="1124" y2="108" stroke="${p.line}" stroke-width="1"/>
   ${titleSvg}
   <line x1="76" y1="${ruleY}" x2="164" y2="${ruleY}" stroke="${p.accent}" stroke-width="2.5"/>
   ${coverMotif(kind, p)}
   <text x="76" y="512" ${sans} font-size="19" letter-spacing="2" fill="${p.soft}">文 / ddtftx1</text>
-  <text x="76" y="550" ${mono} font-size="15" letter-spacing="2" fill="${p.accent}">${escapeXml(post.tags.map((t) => `#${t}`).join("  ") || "#拾笺")}</text>
+  <text x="76" y="550" ${mono} font-size="15" letter-spacing="2" fill="${p.accent}">${escapeXml(post.tags.map((t) => `#${t}`).join("  ") || "#拾遗笺")}</text>
   <g transform="translate(1032 428)">
     <rect width="66" height="66" rx="6" fill="none" stroke="${p.accent}" stroke-width="2.5"/>
-    <text x="33" y="29" text-anchor="middle" ${serif} font-size="23" fill="${p.accent}">拾</text>
-    <text x="33" y="56" text-anchor="middle" ${serif} font-size="23" fill="${p.accent}">笺</text>
+    <text x="33" y="24" text-anchor="middle" ${serif} font-size="17" fill="${p.accent}">拾</text>
+    <text x="33" y="42" text-anchor="middle" ${serif} font-size="17" fill="${p.accent}">遗</text>
+    <text x="33" y="60" text-anchor="middle" ${serif} font-size="17" fill="${p.accent}">笺</text>
   </g>
   <g transform="translate(1024 508) scale(.44)" fill="${p.accent}" opacity=".9">
     <path d="${COVER_WHALE}"/>
@@ -208,7 +209,7 @@ async function writeFeed(posts) {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>拾笺</title>
+    <title>拾遗笺</title>
     <link>${escapeXml(siteUrl)}/</link>
     <description>一个人的书房：读书、排版、慢下来。</description>
     <language>zh-CN</language>
