@@ -7,10 +7,12 @@
 
 ## 功能
 
-- **三页多入口**：`index.html` / `post.html?slug=xxx` / `about.html`，纯静态托管零配置
+- **多页入口**：`index.html` / `post.html?slug=xxx` / `about.html` / `404.html`，纯静态托管零配置
 - **Liquid Glass 三层 UI**：壁纸层 L3、离散玻璃面板 L2（每页 ≤ 6 桌面 / ≤ 4 移动）、内容层 L1；支持 `backdrop-filter` 降级与 `prefers-reduced-transparency`
+- **字体自托管**：Noto Serif / Sans SC 子集（`public/fonts/*.woff2`，约 0.6 MB + 0.8 MB），不依赖外网字体 CDN；缺字回退系统字体，文章用字变多时 `npm run fonts` 重新裁
+- **订阅 / SEO**：构建时生成 `feed.xml`（RSS 2.0）、`sitemap.xml`、`robots.txt`（绝对地址由 `SITE_URL` 决定）
 - **文章**：`content/posts/*.md`（front-matter + Markdown），构建期渲染为 `src/generated/posts.json`，运行时零 markdown 依赖
-- **评论区**：自托管 Artalk 2.11 客户端（`public/vendor/artalk/`，不依赖 CDN），`IntersectionObserver` 懒加载，`pageKey` 用相对路径（换域名不丢评论）
+- **评论区**：自托管 Artalk 2.11 客户端（`public/vendor/artalk/`，不依赖 CDN），`IntersectionObserver` 懒加载，`pageKey` 用相对路径（换域名不丢评论）；前端限制 1000 字上限（实时计数）、少于 2 字不发、超过 2 个链接提示会进审核
 - **Artalk 自定义样式**：`src/styles/artalk-override.css` 覆盖全部 `--at-color-*` 变量、评论卡片无 blur、焦糖棕徽章/置顶胶囊/按钮
 - **壁纸**：**多选提供商**（本地 / 必应每日 / 摄影随机 / 二次元 / Wallhaven / Unsplash）+ **横屏 · 竖屏 · 任意**方向开关，勾选多个时每次随机挑一个；后端 `api/wallpaper.ts` 统一超时/缓存/SFW 过滤，浏览器直连不了图时自动走同源图片代理
 - **Anti-PPT**：正文阅读宽 680–720px，行高 1.75，唯一彩色 `#C8A27A`，不用蓝紫渐变、不用 emoji、不做三列卡片
@@ -26,6 +28,7 @@ npm run dev               # 先构建内容，再起 Vite（http://localhost:517
 npm run build             # 构建内容 + 打包到 dist/
 npm run preview           # 预览 dist/
 npm run typecheck         # tsc --noEmit
+npm run fonts             # （可选）重新裁中文字体子集 → public/fonts/*.woff2
 ```
 
 `.env` 里的前端变量（会打进浏览器，只放公开地址）：
@@ -62,20 +65,23 @@ tags: [读书, 书房]
 ## 目录结构
 
 ```
-├─ index.html / post.html / about.html   三个页面入口
+├─ index.html / post.html / about.html / 404.html   四个页面入口
 ├─ api/wallpaper.ts                      壁纸多源代理（Vercel Function，也可被 dev 复用）
 ├─ content/posts/*.md                    文章源文件
-├─ scripts/build-content.mjs             Markdown → src/generated/posts.json
+├─ scripts/build-content.mjs             Markdown → posts.json + feed/sitemap/robots
+├─ scripts/build-fonts.mjs               中文字体子集裁剪 → public/fonts/*.woff2
 ├─ public/
 │  ├─ favicon.svg
+│  ├─ feed.xml / sitemap.xml / robots.txt  构建期生成（build-content.mjs）
+│  ├─ fonts/noto-{serif,sans}-sc-subset.woff2
 │  ├─ wallpapers/                        本地默认壁纸（default-01~03.svg + manifest.json）
 │  └─ vendor/artalk/Artalk.{js,css}      自托管 Artalk 2.11.0 客户端
 ├─ src/
-│  ├─ main.ts / post.ts / about.ts       三个页面入口脚本
+│  ├─ main.ts / post.ts / about.ts / notfound.ts   页面入口脚本
 │  ├─ data/site.ts                       站点名、评论地址、壁纸源清单
 │  ├─ lib/wallpaper/{index,local,remote,preload,meta,types}.ts
-│  ├─ lib/{comments,shell,posts,dom,overscroll,wallpaper-ui}.ts
-│  └─ styles/{tokens,base,wallpaper,glass,layout,post,artalk-override}.css
+│  ├─ lib/{comments,comment-limits,shell,posts,dom,overscroll,wallpaper-ui}.ts
+│  └─ styles/{fonts,tokens,base,wallpaper,glass,layout,post,artalk-override}.css
 ├─ artalk/{.env.example,docker-compose.yml}
 ├─ docs/                                 设计规格（01~07）
 └─ vercel.json
@@ -99,6 +105,15 @@ tags: [读书, 书房]
 >
 > **已实测的坑**：nekos.best 的图片对浏览器 UA（`Mozilla/...`）返回 403，对非浏览器 UA 正常 —— 所以图片代理里固定用非浏览器 UA；nekos 单张 PNG 有 2–4MB，服务端已筛掉 >2.4MP 的大图。
 
+## 字体子集 / 订阅 / 404
+
+- **自托管字体**：`src/styles/fonts.css` 用 `@font-face` 引 `public/fonts/noto-serif-sc-subset.woff2`（标题）与 `noto-sans-sc-subset.woff2`（正文），四个页面入口脚本都先 import 它
+- 子集字符集 = GB2312 一级常用字（3755）∪ 站内实际出现的字 ∪ ASCII ∪ 常用标点；单文件预算 1.2 MB
+- 新文章里出现子集外的生僻字 → 浏览器按 `--font-serif/--font-sans` 字体栈回退系统字体；想把新字补进子集就 `npm run fonts`（要 `python3` + `fonttools`，字体源默认取系统 Noto CJK，可用 `FONT_SERIF_SRC` / `FONT_SANS_SRC` 覆盖）
+- **feed.xml / sitemap.xml / robots.txt**：`npm run build`（或 `npm run content`）时由 `scripts/build-content.mjs` 写入 `public/`；RSS 只输出摘要；绝对地址取 `SITE_URL`（环境变量或本地 `.env`，默认 `https://liquid-glass-blog.vercel.app`）
+- **404**：`404.html` 独立入口（`vite.config.ts` 多页面 input 里的 `notfound`），不存在的路径由它兜底
+- **页脚**：所有页面统一有「拾笺 · 一个人的书房 / 订阅 · 换壁纸」；顶栏原来的「换」按钮已移除，dock 换成文字版「壁纸」（移动端隐藏 dock，靠页脚入口换壁纸）
+
 ## 评论区（Artalk）
 
 前端只做三件事：懒加载 `Artalk.js` → 读 `site.ts` → `Artalk.init({ el, server, site, pageKey, pageTitle, darkMode: true, locale: "zh-CN" })`。样式在 `src/styles/artalk-override.css`（官方 `Artalk.css` 由 `post.html` 先行引入）。
@@ -118,12 +133,12 @@ Railway：部署镜像 `artalk/artalk-go:2.11.0`，环境变量照 `artalk/.env.
 - OAuth 回调地址：`https://comments.<域名>/api/v2/auth/{github|google}/callback`；`ATK_AUTH_CALLBACK` 必须显式设为 `https://comments.<域名>`，否则会跳回 localhost
 - 管理员：`ATK_ADMIN_USERS_0_*`，密码推荐 `(bcrypt)$2a$...`；源码保证**管理员评论自动通过**、跳过反垃圾
 - 审核：`ATK_MODERATOR_PENDING_DEFAULT=true`（新用户首评待审）
-- Artalk **没有内置**评论长度/频率/链接数配置；内置的只有验证码触发上限（`ATK_CAPTCHA_ACTION_LIMIT`），更严格限制需在反代/WAF 层加
+- Artalk **没有内置**评论长度/频率/链接数配置；内置的只有验证码触发上限（`ATK_CAPTCHA_ACTION_LIMIT`），更严格限制需在反代/WAF 层加；前端已补字数与链接数提示（`src/lib/comment-limits.ts`：1000 上限 + 实时计数、≥2 字才发、>2 个链接提示会进审核）
 - `ATK_FRONTEND_EMOTICONS` 留空（默认表情包在 jsDelivr，可能不通）、`ATK_FRONTEND_VERSIONCHECK=false`
 
 ## 部署
 
-1. **前端 → Vercel**：导入本仓库，Build Command `npm run build`、Output `dist`（`vercel.json` 已配）。在 Vercel 环境变量里填 `.env.example` 的前端项（`VITE_*`）与可选的 `UNSPLASH_ACCESS_KEY` / `WALLHAVEN_API_KEY`（服务端专用，不暴露给浏览器）
+1. **前端 → Vercel**：导入本仓库，Build Command `npm run build`、Output `dist`（`vercel.json` 已配）。在 Vercel 环境变量里填 `.env.example` 的前端项（`VITE_*`）与可选的 `UNSPLASH_ACCESS_KEY` / `WALLHAVEN_API_KEY`（服务端专用，不暴露给浏览器）；再配一个 `SITE_URL=https://blog.<域名>` 让 feed/sitemap/robots 里的绝对链接用正式域名（不配则默认 `https://liquid-glass-blog.vercel.app`）
 2. **评论 → Railway / VPS**：按上文起 Artalk，绑 `comments.<域名>`
 3. **DNS**：`blog.<域名>` → Vercel；`comments.<域名>` → Artalk 服务
 4. **Artalk 数据备份**：备份 Volume 里的 `/data/artalk.db`（SQLite 用 `.backup` 或停容器后复制），别只靠容器层
@@ -140,6 +155,8 @@ Railway：部署镜像 `artalk/artalk-go:2.11.0`，环境变量照 `artalk/.env.
 | OAuth 回调 404 / 跳 localhost | `ATK_AUTH_CALLBACK` 没设或少了 `https://` | 设为 `https://comments.<域名>`，重启 |
 | 评论频繁弹验证码 | 反代没传真实 IP | 设 `ATK_HTTP_PROXY_HEADER=X-Forwarded-For` 并配好 Nginx 头 |
 | 壁纸换不了 | 远程源超时 | 会自动落本地图；检查 `/api/wallpaper?source=nekos&sfw=1` 返回 |
+| 个别生僻字字体不对/像系统字体 | 字体子集里没有这个字，回退系统字体 | `npm run fonts` 重新裁子集（会把站内用字都收进去） |
+| RSS / sitemap 里是 vercel.app 地址 | 没配 `SITE_URL` | 在 Vercel 环境变量里设 `SITE_URL=https://blog.<域名>` 后重新部署 |
 | 重启后评论丢了 | 没挂 Volume | 确认 `/data` 挂载 + `ATK_DB_FILE=/data/artalk.db` |
 
 ## 设计文档

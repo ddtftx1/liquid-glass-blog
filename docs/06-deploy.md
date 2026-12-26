@@ -35,6 +35,7 @@ gh repo create ddtftx1/liquid-glass-blog --public --source=. --remote=origin --p
    | `WALLHAVEN_API_KEY` | `<可选，SFW 不需要>` |
    | `VITE_COMMENTS_SERVER` | `https://comments.example.com` |
    | `VITE_COMMENTS_SITE` | `拾笺` |
+   | `SITE_URL` | `https://blog.example.com`（构建期用，生成 feed/sitemap/robots 的绝对链接；不配默认 `https://liquid-glass-blog.vercel.app`） |
 4. Deploy → 得到 `xxx.vercel.app`。
 
 ### 1.3 `vercel.json` 要点
@@ -87,7 +88,7 @@ gh repo create ddtftx1/liquid-glass-blog --public --source=. --remote=origin --p
 | Vite 环境变量被内联到 JS | `VITE_*` 是公开的，**别放任何 secret** | secret 只放服务端（不加 `VITE_` 前缀） |
 | 忘记 Redeploy 改域名 | 前端还在请求旧评论域名 | 改完环境变量手动 Redeploy |
 | `cleanUrls` 导致 pageKey 不一致 | 评论被拆成两份 | 代码里固定用 `post.html?slug=` |
-| 字体子集没做 | 首屏 8–15MB | 构建前跑子集脚本，CI 里检查 `public/fonts/*.woff2` 总大小 < 1.5MB |
+| 字体子集没做 | 首屏 8–15MB | 已做：`scripts/build-fonts.mjs` 生成 `public/fonts/*.woff2`（≈1.4MB，两个文件）；文章加了生僻字后 `npm run fonts` 重新裁 |
 | Function 超时 | Vercel Hobby 默认 10s（可设 `maxDuration` 到 60s），Pro 可更长 | 上游超时设 6s，失败直接回 `ok:false` + fallback |
 
 ## 2. Artalk 部署（Railway）

@@ -10,6 +10,91 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const postsDir = path.join(root, "content", "posts");
 const outDir = path.join(root, "src", "generated");
 const outFile = path.join(outDir, "posts.json");
+const publicDir = path.join(root, "public");
+
+// 本地 .env 里的 SITE_URL 也能读到（没有 .env 就忽略；已存在的环境变量优先）
+try {
+  process.loadEnvFile(path.join(root, ".env"));
+} catch {
+  /* 没有 .env 文件 */
+}
+
+// 站点地址：RSS / sitemap 里的绝对链接要用。部署时在 Vercel 环境变量里配 SITE_URL。
+const siteUrl = (process.env.SITE_URL || "https://liquid-glass-blog.vercel.app").replace(/\/+$/, "");
+
+const XML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" };
+
+function escapeXml(value) {
+  return String(value).replace(/[&<>"']/g, (ch) => XML_ESCAPES[ch]);
+}
+
+/** YYYY-MM-DD → RFC 822 的 pubDate（按 UTC 零点，避免时区漂一节） */
+function rfc822(date) {
+  return new Date(`${date}T00:00:00Z`).toUTCString();
+}
+
+function postLink(slug) {
+  return `${siteUrl}/post.html?slug=${encodeURIComponent(slug)}`;
+}
+
+/** RSS 2.0：只输出摘要，不输出全文（全文在站内看） */
+async function writeFeed(posts) {
+  const items = posts
+    .map(
+      (p) => `    <item>
+      <title>${escapeXml(p.title)}</title>
+      <link>${escapeXml(postLink(p.slug))}</link>
+      <guid isPermaLink="true">${escapeXml(postLink(p.slug))}</guid>
+      <pubDate>${rfc822(p.date)}</pubDate>
+      <description>${escapeXml(p.summary)}</description>
+    </item>`,
+    )
+    .join("\n");
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>拾笺</title>
+    <link>${escapeXml(siteUrl)}/</link>
+    <description>一个人的书房：读书、排版、慢下来。</description>
+    <language>zh-CN</language>
+    <atom:link href="${escapeXml(siteUrl)}/feed.xml" rel="self" type="application/rss+xml"/>
+    <lastBuildDate>${rfc822(posts[0]?.date ?? new Date().toISOString().slice(0, 10))}</lastBuildDate>
+${items}
+  </channel>
+</rss>
+`;
+  await writeFile(path.join(publicDir, "feed.xml"), xml, "utf8");
+}
+
+/** sitemap.xml + robots.txt：都给搜索引擎看的，站内链接和图一样用 .html 路径 */
+async function writeSitemap(posts) {
+  const urls = [
+    { loc: `${siteUrl}/`, lastmod: posts[0]?.date },
+    ...posts.map((p) => ({ loc: postLink(p.slug), lastmod: p.date })),
+    { loc: `${siteUrl}/about.html` },
+  ];
+
+  const body = urls
+    .map((u) =>
+      u.lastmod
+        ? `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n  </url>`
+        : `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n  </url>`,
+    )
+    .join("\n");
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${body}
+</urlset>
+`;
+  await writeFile(path.join(publicDir, "sitemap.xml"), xml, "utf8");
+  await writeFile(
+    path.join(publicDir, "robots.txt"),
+    `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`,
+    "utf8",
+  );
+}
 
 function stripQuotes(value) {
   const v = value.trim();
@@ -163,6 +248,11 @@ async function build() {
   await mkdir(outDir, { recursive: true });
   await writeFile(outFile, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
   console.log(`[content] ${posts.length} 篇文章 → src/generated/posts.json`);
+
+  await mkdir(publicDir, { recursive: true });
+  await writeFeed(posts);
+  await writeSitemap(posts);
+  console.log(`[content] feed.xml / sitemap.xml / robots.txt → public/（站点地址：${siteUrl}）`);
 }
 
 build().catch((err) => {

@@ -19,7 +19,6 @@
       <a href="/" aria-current="page">文章</a>
       <a href="/about.html">关于</a>
     </nav>
-    <button class="nav__wallpaper-btn" type="button" aria-label="切换壁纸">换</button>
   </header>
 
   <!-- L1/L2 主内容 -->
@@ -27,11 +26,21 @@
     <!-- 页面各自内容 -->
   </main>
 
+  <!-- L1 页脚（非玻璃面板）：站点信息 + 订阅 / 换壁纸入口 -->
+  <footer class="foot">
+    <p class="foot__note">拾笺 · 一个人的书房</p>
+    <p class="foot__links">
+      <a class="foot__link" href="/feed.xml">订阅</a>
+      <span class="foot__sep" aria-hidden="true">·</span>
+      <button class="foot__link" type="button" data-wallpaper-open aria-haspopup="dialog">换壁纸</button>
+    </p>
+  </footer>
+
   <!-- L2 底部 dock -->
   <nav class="dock panel panel--pill" aria-label="快捷操作">
     <a class="dock__item" href="#top" aria-label="回到顶部">↑</a>
     <a class="dock__item" href="#comments" aria-label="跳到评论">评</a>
-    <button class="dock__item" data-wallpaper-open aria-label="壁纸">图</button>
+    <button class="dock__item dock__item--text" data-wallpaper-open aria-label="切换壁纸">壁纸</button>
   </nav>
 
   <!-- L2 弹层（默认隐藏，打开时才计入可见面板） -->
@@ -258,11 +267,11 @@
     --s-7: 20px;            /* 卡片 gap 收紧 */
   }
   .side { display: none; }    /* 减少面板 */
-  .dock { display: none; }    /* 或保留但只留"换壁纸"一个按钮 —— 推荐：直接隐藏，换壁纸入口在导航里已有 */
+  .dock { display: none; }    /* 移动端隐藏 dock；换壁纸入口在页脚（订阅 · 换壁纸） */
 }
 ```
 
-> 移动端选择：**隐藏 dock，保留导航胶囊里的换壁纸按钮**（导航胶囊本身就有按钮位），面板数 = 3。
+> 移动端选择：**隐藏 dock，换壁纸入口留在页脚**（所有页面都有「订阅 · 换壁纸」），面板数 = 3。
 
 ### 6.4 动效降级
 

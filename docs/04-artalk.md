@@ -284,19 +284,21 @@ server {
 
 **核实结论**：`env.md` 与 `config.md` 里**没有**评论长度上限、评论间隔、链接数量这些配置项。`ATK_CAPTCHA_ACTION_LIMIT`（默认 3）是唯一的内置"频率"机制。可选：
 
+> **已实现（前端那一半）**：`src/lib/comment-limits.ts` 在 `Artalk.init` 后挂上——给 `.atk-textarea` 设 `maxlength=1000`，在其后插一行计数（`xxx / 1000 字`，链接 >2 时追加「含 n 个链接，会先进审核」并标 `is-warn`），点发送时少于 2 字在捕获阶段 `preventDefault` 拦下。**服务端**真正的拦截（超链接 → 待审）仍要下面 B/C 方案。
+
 | 方案 | 做法 | 优点 | 缺点 |
 | --- | --- | --- | --- |
 | **A. 验证码触发（内置，推荐先做）** | `ATK_CAPTCHA_ENABLED=true`、`ATK_CAPTCHA_ACTION_LIMIT=2`、`ATK_CAPTCHA_ACTION_RESET=120` | 零代码，官方内置 | 只能限制"同 IP 单位时间操作数"，管不住单条长度/链接数 |
 | **B. 反代层 WAF / 中间件（推荐补充）** | Cloudflare WAF 规则、或自己的 Nginx `limit_req_zone` + `map $request_body`、或 Cloudflare Worker | 能按 body 长度、链接数拒绝 | Cloudflare 在国内访问慢；Worker 要额外部署 |
 | **C. Artalk 插件** | 写一个 Artalk 前端/后端插件，在 `comment:created` 事件里检查 `content.length` 与链接计数 → 调 API 设为待审 | 逻辑在业务层 | 要维护插件；**本轮不实现**，留到阶段二视需要 |
 
-### 具体阈值建议（写进文档，阶段二实现）
+### 具体阈值（前端已按此实现，服务端拦截留给 B/C 方案）
 
 | 规则 | 值 | 实现层 |
 | --- | --- | --- |
-| 单条字数上限 | 1000 字（约 0.9 屏） | 前端 `maxlength` + 服务端 B/C 方案 |
-| 单条字数下限 | 2 字 | 前端校验 |
-| 链接数上限 | 2 个 | B/C 方案（超过 → 待审） |
+| 单条字数上限 | 1000 字（约 0.9 屏） | ✅ 前端 `maxlength` + 计数（`comment-limits.ts`）；服务端 B/C |
+| 单条字数下限 | 2 字 | ✅ 前端校验（发送时拦截） |
+| 链接数上限 | 2 个 | 前端只提示「会先进审核」；真拦截靠 B/C 方案（超过 → 待审） |
 | 同 IP 最短间隔 | 30 秒 | A 方案（验证码）|
 | 同 IP 每分钟条数 | 3 条 | B 方案 `limit_req` |
 | 新用户首评 | 一律待审 | `ATK_MODERATOR_PENDING_DEFAULT=true` |

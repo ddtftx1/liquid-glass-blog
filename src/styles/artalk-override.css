@@ -107,6 +107,17 @@
   padding: 6px 2px;
 }
 
+/* ── 评论字数计数（src/lib/comment-limits.ts 插在输入框下面） ── */
+.comment-limit {
+  margin: 0;
+  padding: 0 var(--s-4) var(--s-2);
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.comment-limit.is-warn { color: var(--accent); }
+
 /* ── 4. 按钮 / 徽章：胶囊玻璃，无 blur ── */
 .artalk .atk-send-btn {
   background: var(--accent-weak);

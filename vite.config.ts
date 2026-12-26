@@ -50,6 +50,7 @@ export default defineConfig({
         index: path.resolve(root, "index.html"),
         post: path.resolve(root, "post.html"),
         about: path.resolve(root, "about.html"),
+        notfound: path.resolve(root, "404.html"),
       },
     },
   },

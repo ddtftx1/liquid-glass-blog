@@ -1,4 +1,5 @@
 import { site } from "../data/site";
+import { initCommentLimits } from "./comment-limits";
 
 let scriptPromise: Promise<void> | null = null;
 
@@ -62,6 +63,7 @@ export function mountComments(slug: string, title: string): void {
         darkMode: true,
         locale: "zh-CN",
       });
+      initCommentLimits(container);
     } catch (err) {
       console.warn("[comments]", err);
       showFallback(container, "评论加载失败，刷新一下再试试。");

@@ -1,0 +1,20 @@
+/* 自托管中文字体子集（由 scripts/build-fonts.mjs 生成 → public/fonts/*.woff2）
+   - 只覆盖 GB2312 一级常用字 + 站内实际用字；缺的字会按 --font-serif/--font-sans 的栈往系统字体回退
+   - 只有 Regular 一个真实字重，标题的粗体交给浏览器合成（所以这里写 400 而不是 400 700）
+   - 改了文章、想补字：`npm run fonts` 重新生成，不用改 CSS */
+
+@font-face {
+  font-family: "Source Han Serif SC";
+  src: url("/fonts/noto-serif-sc-subset.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Han Sans SC";
+  src: url("/fonts/noto-sans-sc-subset.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}

@@ -7,6 +7,7 @@ liquid-glass-blog/
 ├─ index.html                 首页（文章列表）
 ├─ post.html                  文章详情页（?slug=xxx）
 ├─ about.html                 关于页
+├─ 404.html                   404 页（找不到这一页）
 ├─ package.json
 ├─ vite.config.ts             多页面入口 + API 代理 local 开发
 ├─ tsconfig.json
@@ -25,7 +26,8 @@ liquid-glass-blog/
 │     └─ 2026-12-10-yi-ge-ren-de-shu-fang.md
 │
 ├─ scripts/
-│  └─ build-content.mjs       构建期渲染 Markdown → src/generated/posts.json
+│  ├─ build-content.mjs       构建期渲染 Markdown → posts.json + feed.xml / sitemap.xml / robots.txt
+│  └─ build-fonts.mjs         中文字体子集裁剪 → public/fonts/*.woff2
 │
 ├─ public/
 │  ├─ favicon.svg
@@ -34,7 +36,8 @@ liquid-glass-blog/
 │  │  ├─ default-02.svg
 │  │  ├─ default-03.svg
 │  │  └─ manifest.json
-│  ├─ fonts/                  自托管子集字体（woff2）
+│  ├─ fonts/                  自托管子集字体（noto-serif-sc-subset.woff2 / noto-sans-sc-subset.woff2）
+│  ├─ feed.xml / sitemap.xml / robots.txt  构建期生成（build-content.mjs，产物随仓库提交）
 │  └─ vendor/artalk/          自托管 Artalk 客户端（不依赖 jsDelivr）
 │     ├─ Artalk.js
 │     └─ Artalk.css
@@ -43,6 +46,7 @@ liquid-glass-blog/
 │  ├─ main.ts                 入口：路由判断、壁纸、导航、dock
 │  ├─ post.ts                 文章页入口：渲染正文、上一篇/下一篇、挂载 Artalk
 │  ├─ about.ts
+│  ├─ notfound.ts             404 页入口脚本
 │  ├─ generated/
 │  │  └─ posts.json           构建产物（不入库，.gitignore）
 │  ├─ data/
@@ -55,8 +59,13 @@ liquid-glass-blog/
 │  │  │  ├─ remote.ts         remote adapter（统一走后端 /api/wallpaper）
 │  │  │  └─ preload.ts        Image.decode() 预加载，超时即回退
 │  │  ├─ comments.ts          Artalk.init 封装（读取 data/site.ts）
-│  │  └─ dom.ts               几个小工具（el / qs / on）
+│  │  ├─ comment-limits.ts    评论区前端限制：字数上下限 + 链接数提示
+│  │  ├─ overscroll.ts        顶部下拉锁越界回弹
+│  │  ├─ shell.ts             导航高亮、dock 显隐
+│  │  ├─ wallpaper-ui.ts      壁纸弹层交互
+│  │  ├─ posts.ts / dom.ts    列表渲染 / 小工具（el / qs / on）
 │  └─ styles/
+│     ├─ fonts.css            自托管字体 @font-face（→ public/fonts/*.woff2）
 │     ├─ tokens.css           全部 CSS 变量（见 02 文档）
 │     ├─ base.css             reset、字体、排版基础
 │     ├─ wallpaper.css        L3 壁纸层
@@ -78,7 +87,7 @@ liquid-glass-blog/
 | 层 | 选择 | 理由 |
 | --- | --- | --- |
 | 构建 | **Vite** + 原生 TS，无框架 | 三个静态页，不需要 React/Vue 的运行时开销；无框架 = 首屏 JS 可控 |
-| 页面 | **多页面**（index / post / about） | 纯静态托管直接可用，不用配 SPA fallback 规则；SEO 友好 |
+| 页面 | **多页面**（index / post / about / 404） | 纯静态托管直接可用，不用配 SPA fallback 规则；SEO 友好 |
 | 文章 | **Markdown + front-matter**，构建期渲染 | 写作体验好；构建期用 `marked` 转 HTML，运行时零 markdown 依赖 |
 | 路由 | `post.html?slug=xxx` | GitHub Pages / Vercel / Netlify 都零配置可用；不用 rewrite |
 | 评论 | **Artalk 2.11 官方前端 + 自托管后端** | 强制登录、多 OAuth、管理员徽章/置顶/审核都是内置功能 |
@@ -102,6 +111,7 @@ Artalk 是常驻 Go 进程 + 需要**持久化磁盘**（SQLite 文件 `/data/ar
 npm run dev      → vite（多页面，/api/wallpaper 走本地 dev handler 或 vercel dev）
 npm run build    → node scripts/build-content.mjs && vite build
 npm run preview  → vite preview
+npm run fonts    → node scripts/build-fonts.mjs（pyftsubset 裁中文子集 → public/fonts/*.woff2）
 ```
 
 `build-content.mjs` 做的事：
@@ -119,6 +129,7 @@ npm run preview  → vite preview
    }
    ```
 4. 生成时校验：`slug` 唯一、`date` 为 `YYYY-MM-DD`、`draft: true` 不进列表。
+5. 顺手写 `public/feed.xml`（RSS 2.0，只放摘要）、`public/sitemap.xml`、`public/robots.txt`；绝对地址取 `SITE_URL`（默认 `https://liquid-glass-blog.vercel.app`）。
 
 ## 4. 运行时边界（谁能访问什么）
 
@@ -139,5 +150,6 @@ npm run preview  → vite preview
 | 首页 | `/` `/index.html` | 壁纸层、导航胶囊、首篇卡片、列表容器、侧栏（≥1024px）、dock、壁纸弹层 |
 | 文章页 | `/post.html?slug=xxx` | 壁纸层、导航胶囊、正文大面板、上一篇/下一篇、评论区容器、dock |
 | 关于页 | `/about.html` | 壁纸层、导航胶囊、一块关于面板、dock |
+| 404 页 | `/404.html` | 壁纸层、导航胶囊、404 面板（回首页 / 关于）、dock |
 
 > 所有页面共用同一套壁纸层与导航胶囊，切换页面时壁纸**不重新淡入**（`localStorage` 里同一张，`sessionStorage` 标记已显示过）。

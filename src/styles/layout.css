@@ -39,23 +39,6 @@
   text-decoration-color: var(--accent);
   text-underline-offset: 0.32em;
 }
-.nav__wallpaper-btn {
-  display: inline-grid;
-  place-items: center;
-  min-width: 34px;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--accent);
-  border-radius: var(--r-pill);
-  background: var(--accent-weak);
-  color: var(--accent);
-  font-size: var(--fs-small);
-  line-height: 1;
-}
-.nav__wallpaper-btn:hover {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
 
 /* ── 主内容列 ── */
 .main {
@@ -171,6 +154,48 @@
 }
 .dock__item:hover { color: var(--text-1); background: var(--accent-weak); }
 .dock__item[hidden] { display: none; }
+/* 文字按钮（壁纸）：比圆形单字按钮宽一点，不抢位置 */
+.dock__item--text {
+  width: auto;
+  padding: 0 14px;
+  font-size: var(--fs-caption);
+  letter-spacing: 0.04em;
+}
+
+/* ── 页脚：站点信息行 + 两枚文字按钮（订阅 / 换壁纸） ── */
+.foot {
+  position: relative;
+  z-index: var(--z-content);
+  width: var(--w-main);
+  margin: var(--s-8) auto var(--s-8);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line-weak);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2) var(--s-5);
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+}
+.foot__note { letter-spacing: var(--tracking-wide); }
+.foot__links {
+  margin-left: auto;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+.foot__sep { color: var(--text-disabled); }
+.foot__link {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  padding-bottom: 1px;
+}
+.foot__link:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
 
 /* ── 壁纸弹层 ── */
 dialog.wallpaper-sheet {

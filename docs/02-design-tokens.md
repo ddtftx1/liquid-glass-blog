@@ -106,12 +106,16 @@
 
 - 正文字体：按**常用 3500 字 + 标点 + 拉丁 + 数字**做子集，woff2 单文件目标 **< 1.2MB**（全量 8–15MB 不可接受）。
 - 标题字体：可再裁剪到 1500 字（H1/H2 用到的字少），或直接复用正文字体再加粗。
-- 子集工具：`pyftsubset`（fonttools），脚本放 `scripts/`，产出入 `public/fonts/`。
+- **已实现**：`scripts/build-fonts.mjs`（`npm run fonts`，要 `python3` + `fonttools`）用 `pyftsubset` 裁子集 →
+  - `public/fonts/noto-serif-sc-subset.woff2`（标题，≈0.79MB）
+  - `public/fonts/noto-sans-sc-subset.woff2`（正文，≈0.61MB）
+  - 字符集 = GB2312 一级常用字（3755）∪ 站内实际出现的字 ∪ ASCII ∪ 常用标点；字体源默认取系统 Noto CJK（`/system/fonts/Noto*CJK-Regular.ttc`），可用 `FONT_SERIF_SRC` / `FONT_SANS_SRC` 覆盖
+  - `@font-face` 在 `src/styles/fonts.css`，由四个页面入口脚本先 import。
 - 加载策略：
   ```css
-  @font-face { font-family: "Source Han Serif SC"; src: url("/fonts/shs-subset.woff2") format("woff2"); font-display: swap; font-weight: 400 700; }
+  @font-face { font-family: "Source Han Serif SC"; src: url("/fonts/noto-serif-sc-subset.woff2") format("woff2"); font-display: swap; font-weight: 400; }
   ```
-  只声明实际用到的字重，不要 `100 900` 全范围（可变字体除外）。
+  只声明实际用到的字重（子集只有一个 Regular，标题粗体交给浏览器合成），不要 `100 900` 全范围。
 
 ## 3. 圆角
 

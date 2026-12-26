@@ -9,6 +9,7 @@
     "build": "node scripts/build-content.mjs && vite build",
     "preview": "vite preview",
     "content": "node scripts/build-content.mjs",
+    "fonts": "node scripts/build-fonts.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
