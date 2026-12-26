@@ -1,43 +1,157 @@
-# Liquid Glass 个人博客
+# Liquid Glass 个人博客 · 拾笺
 
 > 风格：iOS 26 Liquid Glass 悬浮液态玻璃 —— 克制、高级、可读。
 > 原则：玻璃是**离散悬浮的几张面板**，不是整页磨砂；文字永远在玻璃之上。
 
-## 当前状态
+一个可以直接跑的静态博客：**首页 / 文章详情页 / 关于页 / Artalk 评论区**，Vite + 原生 TypeScript，零框架运行时；壁纸接「本地默认图 + 可切换远程源」，远程源统一走一个可替换的 `/api/wallpaper` adapter；Artalk 的液态玻璃覆盖样式已随项目自带。
 
-**阶段一：设计 / 部署规格文档（本仓库目前只有文档，没有业务代码）。**
-确认规格后再进入阶段二：输出可运行代码（HTML/CSS/TS、Artalk 自定义 CSS、.env.example、README、部署配置）。
+## 功能
 
-## 文档索引
+- **三页多入口**：`index.html` / `post.html?slug=xxx` / `about.html`，纯静态托管零配置
+- **Liquid Glass 三层 UI**：壁纸层 L3、离散玻璃面板 L2（每页 ≤ 6 桌面 / ≤ 4 移动）、内容层 L1；支持 `backdrop-filter` 降级与 `prefers-reduced-transparency`
+- **文章**：`content/posts/*.md`（front-matter + Markdown），构建期渲染为 `src/generated/posts.json`，运行时零 markdown 依赖
+- **评论区**：自托管 Artalk 2.11 客户端（`public/vendor/artalk/`，不依赖 CDN），`IntersectionObserver` 懒加载，`pageKey` 用相对路径（换域名不丢评论）
+- **Artalk 自定义样式**：`src/styles/artalk-override.css` 覆盖全部 `--at-color-*` 变量、评论卡片无 blur、焦糖棕徽章/置顶胶囊/按钮
+- **壁纸**：前端 `local` + `remote` 两个 adapter；后端 `api/wallpaper.ts` 支持 `wallhaven | nekos | waifu | unsplash | random`，统一超时/缓存/SFW 过滤
+- **Anti-PPT**：正文阅读宽 680–720px，行高 1.75，唯一彩色 `#C8A27A`，不用蓝紫渐变、不用 emoji、不做三列卡片
+
+## 快速开始
+
+要求：Node.js 20+（本地开发用 Node 24 验证过）。
+
+```bash
+npm install
+cp .env.example .env      # 不填也能跑：评论区会显示“服务还没接上”的提示
+npm run dev               # 先构建内容，再起 Vite（http://localhost:5173）
+npm run build             # 构建内容 + 打包到 dist/
+npm run preview           # 预览 dist/
+npm run typecheck         # tsc --noEmit
+```
+
+`.env` 里的前端变量（会打进浏览器，只放公开地址）：
+
+| 变量 | 说明 |
+| --- | --- |
+| `VITE_COMMENTS_SERVER` | Artalk 服务地址，如 `https://comments.example.com`；留空 = 评论区显示提示文字 |
+| `VITE_COMMENTS_SITE` | 站点名，**必须与 Artalk 的 `ATK_SITE_DEFAULT` 完全一致**（默认 `拾笺`） |
+| `VITE_WALLPAPER_ENDPOINT` | 壁纸代理地址，默认同源 `/api/wallpaper` |
+
+本地 `npm run dev` 时，`vite.config.ts` 里的中间件会把 `/api/wallpaper` 交给同一个 `api/wallpaper.ts` 处理，不装 Vercel CLI 也能测壁纸。
+
+## 写文章
+
+在 `content/posts/` 新建 `YYYY-MM-DD-slug.md`：
+
+```markdown
+---
+title: 雨天的书房
+date: 2026-12-24
+slug: yu-pian-ji
+summary: 列表页和首篇卡片显示的摘要。
+tags: [读书, 书房]
+---
+
+正文……
+```
+
+- `slug` 只能是小写字母/数字/连字符；不写时从文件名推导（去掉日期前缀）
+- `draft: true` 不进构建产物
+- 构建脚本会校验 slug 唯一、date 格式，自动算字数与阅读时间，外链统一加 `target="_blank" rel="noopener noreferrer"`
+- 首页按日期倒序：最新一篇进「首篇卡片」，其余进列表容器
+
+## 目录结构
+
+```
+├─ index.html / post.html / about.html   三个页面入口
+├─ api/wallpaper.ts                      壁纸多源代理（Vercel Function，也可被 dev 复用）
+├─ content/posts/*.md                    文章源文件
+├─ scripts/build-content.mjs             Markdown → src/generated/posts.json
+├─ public/
+│  ├─ favicon.svg
+│  ├─ wallpapers/                        本地默认壁纸（default-01~03.svg + manifest.json）
+│  └─ vendor/artalk/Artalk.{js,css}      自托管 Artalk 2.11.0 客户端
+├─ src/
+│  ├─ main.ts / post.ts / about.ts       三个页面入口脚本
+│  ├─ data/site.ts                       站点名、评论地址、壁纸源清单
+│  ├─ lib/wallpaper/{index,local,remote,preload,types}.ts
+│  ├─ lib/{comments,shell,posts,dom,wallpaper-ui}.ts
+│  └─ styles/{tokens,base,wallpaper,glass,layout,post,artalk-override}.css
+├─ artalk/{.env.example,docker-compose.yml}
+├─ docs/                                 设计规格（01~07）
+└─ vercel.json
+```
+
+## 壁纸：本地 + 可切换远程源
+
+- 默认源在 `src/data/site.ts` 的 `wallpaper.sources`：`local`（本地默认图）与 `nekos`（二次元）；`api/wallpaper.ts` 里已经写好 `wallhaven` / `waifu` / `unsplash`，要用哪个往 `sources` 加一行即可
+- 换源/换一张：导航胶囊的「换」或 dock 的「图」→ 弹层里选源 / 点「换一张」；选择写入 `localStorage.wp`，下次进站沿用
+- 失败链：首选源 → `nekos` → 本地图，每一级都先 `preload` 再淡入；跨页复用同一张图不重复淡入
+- 接口契约：`GET /api/wallpaper?source=nekos&sfw=1&orientation=landscape&tag=waifu`
+  - 成功：`{ ok: true, source, provider, url, thumb, id, credit, color, expires }`
+  - 失败：`{ ok: false, error, fallback: "/wallpapers/default-01.svg" }`（HTTP 200，前端自动落本地图）
+  - 入口拒绝 `sfw!=1`（400）；Wallhaven 写死 `purity=100` 并在出口复核 `purity === "sfw"`；返回 URL 必须命中图片域名白名单
+  - 响应头 `Cache-Control: public, s-maxage=600, stale-while-revalidate=86400`，函数内按「源:tag:方向」缓存候选池 10 分钟，每实例 30 次/分钟限流
+
+> 本地默认壁纸用 SVG（`public/wallpapers/default-01~03.svg`），体积小、离线必可用；想换成 webp 只需改 `src/data/site.ts` 里的 `local` 列表。版权说明见 `public/wallpapers/manifest.json`。
+
+## 评论区（Artalk）
+
+前端只做三件事：懒加载 `Artalk.js` → 读 `site.ts` → `Artalk.init({ el, server, site, pageKey, pageTitle, darkMode: true, locale: "zh-CN" })`。样式在 `src/styles/artalk-override.css`（官方 `Artalk.css` 由 `post.html` 先行引入）。
+
+后端是独立常驻的 Artalk 容器，**不在 `api/` 里**：
+
+```bash
+cd artalk && cp .env.example .env   # 填好域名 / OAuth / 管理员 / ATK_APP_KEY
+docker compose up -d                # 本地或 VPS；默认端口 23366
+```
+
+Railway：部署镜像 `artalk/artalk-go:2.11.0`，环境变量照 `artalk/.env.example` 逐项填，Volume 挂 `/data`，Networking 目标端口设 `23366`。
+
+要点（细节见 [docs/04-artalk.md](docs/04-artalk.md)）：
+
+- 强制登录：`ATK_AUTH_ENABLED=true` + `ATK_AUTH_ANONYMOUS=false`；GitHub / Google / 邮箱密码三种方式
+- OAuth 回调地址：`https://comments.<域名>/api/v2/auth/{github|google}/callback`；`ATK_AUTH_CALLBACK` 必须显式设为 `https://comments.<域名>`，否则会跳回 localhost
+- 管理员：`ATK_ADMIN_USERS_0_*`，密码推荐 `(bcrypt)$2a$...`；源码保证**管理员评论自动通过**、跳过反垃圾
+- 审核：`ATK_MODERATOR_PENDING_DEFAULT=true`（新用户首评待审）
+- Artalk **没有内置**评论长度/频率/链接数配置；内置的只有验证码触发上限（`ATK_CAPTCHA_ACTION_LIMIT`），更严格限制需在反代/WAF 层加
+- `ATK_FRONTEND_EMOTICONS` 留空（默认表情包在 jsDelivr，可能不通）、`ATK_FRONTEND_VERSIONCHECK=false`
+
+## 部署
+
+1. **前端 → Vercel**：导入本仓库，Build Command `npm run build`、Output `dist`（`vercel.json` 已配）。在 Vercel 环境变量里填 `.env.example` 的前端项（`VITE_*`）与可选的 `UNSPLASH_ACCESS_KEY` / `WALLHAVEN_API_KEY`（服务端专用，不暴露给浏览器）
+2. **评论 → Railway / VPS**：按上文起 Artalk，绑 `comments.<域名>`
+3. **DNS**：`blog.<域名>` → Vercel；`comments.<域名>` → Artalk 服务
+4. **Artalk 数据备份**：备份 Volume 里的 `/data/artalk.db`（SQLite 用 `.backup` 或停容器后复制），别只靠容器层
+
+如果托管在 GitHub Pages 这类没有函数的环境：把 `api/wallpaper.ts` 单独部署到 Vercel（或改写为 Worker），再把 `VITE_WALLPAPER_ENDPOINT` 填完整地址即可 —— 前端代码不用改。
+
+## 常见问题
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| 评论区显示「评论加载失败」 | `server` 填错 / CORS | 检查 `VITE_COMMENTS_SERVER=https://comments.<域名>`，`ATK_TRUSTED_DOMAINS` 包含博客域名 |
+| 登录后发评论还要求登录 | 站点名不一致 | 前端 `VITE_COMMENTS_SITE` 与 `ATK_SITE_DEFAULT` 改成一模一样 |
+| 管理员评论也待审 | 登录账号 email 与 `ATK_ADMIN_USERS_0_EMAIL` 不一致 | 统一邮箱后重启容器 |
+| OAuth 回调 404 / 跳 localhost | `ATK_AUTH_CALLBACK` 没设或少了 `https://` | 设为 `https://comments.<域名>`，重启 |
+| 评论频繁弹验证码 | 反代没传真实 IP | 设 `ATK_HTTP_PROXY_HEADER=X-Forwarded-For` 并配好 Nginx 头 |
+| 壁纸换不了 | 远程源超时 | 会自动落本地图；检查 `/api/wallpaper?source=nekos&sfw=1` 返回 |
+| 重启后评论丢了 | 没挂 Volume | 确认 `/data` 挂载 + `ATK_DB_FILE=/data/artalk.db` |
+
+## 设计文档
 
 | 文档 | 内容 |
 | --- | --- |
-| [docs/01-architecture.md](docs/01-architecture.md) | 项目文件树、技术选型与理由、构建流程 |
-| [docs/02-design-tokens.md](docs/02-design-tokens.md) | Design Token 全表（颜色/字体/圆角/玻璃参数/间距） |
-| [docs/03-dom-panels.md](docs/03-dom-panels.md) | 三层 UI 的 DOM 结构 + 悬浮面板清单 + 降级策略 |
-| [docs/04-artalk.md](docs/04-artalk.md) | Artalk 环境变量表、OAuth 回调、管理员配置、审核与限流真相 |
-| [docs/05-wallpaper.md](docs/05-wallpaper.md) | 壁纸多源 adapter 设计、接口契约、SFW 规则 |
-| [docs/06-deploy.md](docs/06-deploy.md) | 前端 / Artalk / 域名部署步骤与风险点 |
+| [docs/01-architecture.md](docs/01-architecture.md) | 文件树、技术选型、构建流程、运行时边界 |
+| [docs/02-design-tokens.md](docs/02-design-tokens.md) | Design Token 全表 |
+| [docs/03-dom-panels.md](docs/03-dom-panels.md) | 三层 UI DOM、面板清单、降级策略 |
+| [docs/04-artalk.md](docs/04-artalk.md) | Artalk 环境变量、OAuth、管理员、审核与限流 |
+| [docs/05-wallpaper.md](docs/05-wallpaper.md) | 壁纸 adapter 设计、接口契约、SFW 规则 |
+| [docs/06-deploy.md](docs/06-deploy.md) | 部署步骤与风险点 |
 | [docs/07-no-ppt.md](docs/07-no-ppt.md) | 如何避免 PPT 感（黑白清单） |
-
-## 一句话骨架
-
-```
-壁纸层 L3  fixed 全屏图 + 压暗降饱和 + 遮罩
-玻璃层 L2  导航胶囊 / 首篇卡片 / 列表容器 / 侧栏 / 底部 dock / 壁纸弹层 / 评论区（桌面 ≤ 6 块）
-内容层 L1  文字、链接、按钮、正文（阅读宽 680–720px，行高 1.75）
-```
-
-## 已经联网核实的事实（写文档时查过源码/官方文档，避免想当然）
-
-1. **Artalk 管理员评论自动通过**：`server/handler/comment_create.go` 中 `if !isAdmin && PendingDefault { IsPending = true }`，且反垃圾检查 `if !args.IsAdmin` 才执行 —— 管理员不受待审与垃圾拦截影响。
-2. **Artalk 管理员密码**：`internal/entity/user.go` 的 `CheckPassword()` 支持三种写法 —— 明文、`(bcrypt)$2a$...`、`(md5)...`。生产环境建议用 `(bcrypt)` 前缀。
-3. **Artalk 没有内置的「评论频率 / 长度 / 链接数」配置项**（`env.md`、`config.md` 全量条目里只有 `captcha.action_limit` 与 `captcha.action_reset`）。想实现"频率限制、长度限制、链接数量限制"要么用验证码触发的操作上限，要么在反代层（Cloudflare WAF / 自写中间件）加，文档里如实写了。
-4. **Wallhaven 只用 SFW（`purity=100`）时不需要 API Key**（NSFW 才要 key）；限速约 45 次/分钟。
-5. **Wallhaven / Unsplash / waifu.pics 在本机网络实测**：`wallhaven.cc` 与 `api.waifu.pics` 超时、`cdn.jsdelivr.net` 超时；因此脚本/字体/Artalk 静态资源全部**自托管**，壁纸走服务端代理。
-6. **Artalk 版本**：npm `artalk@2.11.0`（当前 latest），Docker 镜像名是 `artalk/artalk-go`。
 
 ## 维护
 
 - 作者：ddtftx1
 - 首次落地：2026-12-26
+- Artalk 客户端版本：2.11.0（`public/vendor/artalk/`）
+- 仓库：<https://github.com/ddtftx1/liquid-glass-blog>

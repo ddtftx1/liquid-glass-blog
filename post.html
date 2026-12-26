@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>文章 · 拾笺</title>
+  <meta name="description" content="拾笺：写一点读书、排版和慢下来的事。">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <!-- Artalk 官方样式必须先于 override 加载 -->
+  <link rel="stylesheet" href="/vendor/artalk/Artalk.css">
+  <script type="module" src="/src/post.ts"></script>
+</head>
+<body id="top">
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <div class="wallpaper-layer" aria-hidden="true">
+    <img class="wallpaper-layer__img" data-wallpaper alt="" decoding="async">
+    <div class="wallpaper-layer__scrim"></div>
+  </div>
+
+  <header class="nav panel panel--pill" data-panel>
+    <a class="nav__brand" href="/">拾笺</a>
+    <nav class="nav__links" aria-label="主导航">
+      <a href="/" data-nav="home">文章</a>
+      <a href="/about.html" data-nav="about">关于</a>
+    </nav>
+    <button class="nav__wallpaper-btn" type="button" data-wallpaper-open aria-label="切换壁纸">换</button>
+  </header>
+
+  <main class="main main--post" id="main">
+    <!-- 面板：正文大面板 -->
+    <article class="post panel panel--strong panel--panel" data-panel>
+      <header class="post__head" id="post-head"></header>
+      <div class="post__body" id="post-body"></div>
+      <nav class="post__siblings" id="post-siblings" aria-label="上一篇与下一篇"></nav>
+    </article>
+
+    <!-- 面板：评论区外层 -->
+    <section class="comments panel" data-panel id="comments" aria-label="评论">
+      <h2 class="comments__title">评论</h2>
+      <p class="comments__hint">登录后可以评论，首次发言会进入审核。</p>
+      <div id="artalk-comments"></div>
+    </section>
+  </main>
+
+  <nav class="dock panel panel--pill" aria-label="快捷操作">
+    <a class="dock__item" href="#top" data-dock-top aria-label="回到顶部">↑</a>
+    <a class="dock__item" href="#comments" data-dock-comments aria-label="跳到评论">评</a>
+    <button class="dock__item" type="button" data-wallpaper-open aria-label="切换壁纸">图</button>
+  </nav>
+
+  <dialog class="wallpaper-sheet panel panel--strong" id="wallpaper-sheet" aria-labelledby="wallpaper-sheet-title">
+    <header class="wallpaper-sheet__head">
+      <h2 id="wallpaper-sheet-title">壁纸</h2>
+      <button type="button" class="wallpaper-sheet__close" data-wallpaper-close aria-label="关闭">×</button>
+    </header>
+    <div class="wallpaper-sheet__sources" id="wallpaper-sources" role="group" aria-label="壁纸来源"></div>
+    <div class="wallpaper-sheet__actions">
+      <button type="button" class="wp-next" data-wallpaper-next>换一张</button>
+    </div>
+    <p class="wallpaper-sheet__status" id="wallpaper-status" role="status"></p>
+    <p class="wallpaper-sheet__credit" id="wallpaper-credit"></p>
+  </dialog>
+</body>
+</html>

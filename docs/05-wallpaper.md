@@ -109,7 +109,7 @@ export const localAdapter: WallpaperAdapter = {
 };
 ```
 
-本地壁纸放 `public/wallpapers/default-0{1..3}.webp` + `manifest.json`（含 `"credit"`）。**至少 2 张**，保证"切换壁纸"在离线时也有反馈。
+本地壁纸放 `public/wallpapers/default-0{1..3}.svg` + `manifest.json`（含 `"credit"`）。**至少 2 张**，保证"切换壁纸"在离线时也有反馈。
 
 ### 3.2 `remote.ts`
 

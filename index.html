@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>拾笺 · 一个人的书房</title>
+  <meta name="description" content="拾笺：写一点读书、排版和慢下来的事。">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script type="module" src="/src/main.ts"></script>
+</head>
+<body id="top">
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <!-- L3 壁纸层 -->
+  <div class="wallpaper-layer" aria-hidden="true">
+    <img class="wallpaper-layer__img" data-wallpaper alt="" decoding="async">
+    <div class="wallpaper-layer__scrim"></div>
+  </div>
+
+  <!-- L2 顶部导航胶囊 -->
+  <header class="nav panel panel--pill" data-panel>
+    <a class="nav__brand" href="/">拾笺</a>
+    <nav class="nav__links" aria-label="主导航">
+      <a href="/" data-nav="home">文章</a>
+      <a href="/about.html" data-nav="about">关于</a>
+    </nav>
+    <button class="nav__wallpaper-btn" type="button" data-wallpaper-open aria-label="切换壁纸">换</button>
+  </header>
+
+  <main class="main main--home" id="main">
+    <!-- 面板：首篇 -->
+    <article class="hero panel panel--strong" id="hero" data-panel></article>
+
+    <!-- 面板：文章列表容器（行不是面板） -->
+    <section class="list panel" id="list" data-panel aria-label="全部文章"></section>
+
+    <!-- 面板：侧栏（≥1024px 显示） -->
+    <aside class="side panel" data-panel aria-label="关于这座书房">
+      <h2 class="side__title">书房</h2>
+      <p>写一点读书、排版和慢下来的事。</p>
+      <p class="side__weak">在写：冬天的书桌<br>在读：《浮生六记》</p>
+      <p class="side__weak">源码：<a href="https://github.com/ddtftx1/liquid-glass-blog">liquid-glass-blog</a></p>
+    </aside>
+  </main>
+
+  <!-- L2 底部 dock -->
+  <nav class="dock panel panel--pill" aria-label="快捷操作">
+    <a class="dock__item" href="#top" data-dock-top aria-label="回到顶部">↑</a>
+    <a class="dock__item" href="#comments" data-dock-comments aria-label="跳到评论">评</a>
+    <button class="dock__item" type="button" data-wallpaper-open aria-label="切换壁纸">图</button>
+  </nav>
+
+  <!-- L2 壁纸弹层 -->
+  <dialog class="wallpaper-sheet panel panel--strong" id="wallpaper-sheet" aria-labelledby="wallpaper-sheet-title">
+    <header class="wallpaper-sheet__head">
+      <h2 id="wallpaper-sheet-title">壁纸</h2>
+      <button type="button" class="wallpaper-sheet__close" data-wallpaper-close aria-label="关闭">×</button>
+    </header>
+    <div class="wallpaper-sheet__sources" id="wallpaper-sources" role="group" aria-label="壁纸来源"></div>
+    <div class="wallpaper-sheet__actions">
+      <button type="button" class="wp-next" data-wallpaper-next>换一张</button>
+    </div>
+    <p class="wallpaper-sheet__status" id="wallpaper-status" role="status"></p>
+    <p class="wallpaper-sheet__credit" id="wallpaper-credit"></p>
+  </dialog>
+</body>
+</html>

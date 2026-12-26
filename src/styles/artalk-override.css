@@ -1,0 +1,192 @@
+/* 04 · Artalk 评论区液态玻璃覆盖样式
+   必须在 Artalk.css 之后加载（post.html 里 Artalk.css 在前，本文件由打包 CSS 在后）。 */
+
+/* ── 1. 覆盖 Artalk 自己的颜色变量（最关键的一步：默认主色是亮蓝 #0083ff） ── */
+.artalk,
+.atk-layer-wrap {
+  --at-color-font: var(--text-1);
+  --at-color-deep: var(--text-1);
+  --at-color-sub: var(--text-2);
+  --at-color-grey: var(--text-3);
+  --at-color-meta: var(--text-2);
+  --at-color-border: var(--glass-border-weak);
+  --at-color-bg: transparent;
+  --at-color-bg-transl: transparent;
+  --at-color-bg-grey: var(--surface-input);
+  --at-color-bg-grey-transl: var(--surface-input);
+  --at-color-bg-light: var(--accent-weak);
+  --at-color-light: var(--accent);
+  --at-color-main: var(--accent);
+  --at-color-gradient: linear-gradient(180deg, transparent, rgba(15, 17, 21, .9));
+  --at-color-red: var(--danger);
+  --at-color-pink: var(--danger);
+  --at-color-yellow: var(--accent);
+  --at-color-green: var(--accent);
+  color: var(--text-1);
+  font-family: var(--font-sans);
+}
+
+.artalk { background: transparent; }
+
+/* ── 2. 评论卡片：轻半透明底 + 1px 边框，不加 backdrop-filter ── */
+.artalk .atk-comment-wrap {
+  background: var(--surface-input);
+  border: 1px solid var(--glass-border-weak);
+  border-radius: var(--r-input);
+  padding: var(--s-3) var(--s-4);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.atk-layer-wrap .atk-comment-wrap {
+  background: transparent;
+  border: 1px solid var(--glass-border-weak);
+  border-radius: var(--r-input);
+  padding: var(--s-3) var(--s-4);
+}
+
+.artalk .atk-comment-children {
+  margin-left: var(--s-5);
+  padding-left: var(--s-3);
+  border-left: 1px solid var(--line-weak);
+}
+.artalk .atk-comment-children > .atk-comment-wrap { margin-top: var(--s-2); }
+
+/* 头像：小圆角，不要 50px 的大方块 */
+.artalk .atk-avatar img {
+  border-radius: 8px;
+  border: 1px solid var(--glass-border-weak);
+}
+.artalk .atk-comment > .atk-avatar img { width: 38px; height: 38px; }
+.artalk .atk-comment > .atk-main { margin-left: 50px; }
+
+/* 头部 */
+.artalk .atk-header { border-bottom: 1px solid var(--line-weak); padding-bottom: 0.4em; }
+.artalk .atk-nick { color: var(--text-1); font-weight: 500; }
+.artalk .atk-meta { color: var(--text-2); font-size: var(--fs-small); }
+.artalk .atk-text { color: var(--text-2); }
+
+/* 正文 */
+.artalk .atk-comment .atk-body { color: var(--text-1); line-height: 1.7; }
+.artalk .atk-comment .atk-body a { color: var(--accent); }
+
+/* ── 3. 编辑器 / 输入框：实底 + 1px 描边，无 blur ── */
+.artalk .atk-main-editor {
+  background: var(--surface-input);
+  border: 1px solid var(--glass-border-weak);
+  border-radius: var(--r-input);
+  margin-bottom: var(--s-4);
+  overflow: hidden;
+}
+.artalk .atk-textarea {
+  background: transparent;
+  color: var(--text-1);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  padding: var(--s-3) var(--s-4);
+  min-height: 110px;
+  border-radius: var(--r-input);
+  border: 0;
+}
+.artalk .atk-textarea::placeholder { color: var(--text-3); }
+.artalk .atk-textarea:focus { outline: 0; }
+.artalk .atk-main-editor:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-weak);
+}
+.artalk .atk-main-editor .atk-input,
+.artalk .atk-main-editor input[type="text"],
+.artalk .atk-main-editor input[type="email"],
+.artalk .atk-main-editor input[type="url"] {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--glass-border-weak);
+  border-radius: 0;
+  color: var(--text-1);
+  padding: 6px 2px;
+}
+
+/* ── 4. 按钮 / 徽章：胶囊玻璃，无 blur ── */
+.artalk .atk-send-btn {
+  background: var(--accent-weak);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-pill);
+  padding: 0 20px;
+  height: 34px;
+  min-width: 0;
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+.artalk .atk-send-btn:hover { background: var(--accent); color: var(--accent-ink); }
+
+.artalk .atk-plug-btn,
+.artalk .atk-show-btn,
+.artalk .atk-height-limit-btn,
+.artalk .atk-list-read-more-inner {
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-border-weak);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+/* 管理员徽章 / 其他徽章：统一焦糖棕胶囊 */
+.artalk .atk-badge {
+  background: var(--accent-weak);
+  color: var(--accent);
+  border-radius: var(--r-pill);
+  padding: 1px 9px;
+  line-height: 1.6;
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  border: 0;
+}
+.artalk .atk-pinned-badge {
+  background: var(--accent-weak);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-pill);
+  padding: 1px 9px;
+  font-size: var(--fs-caption);
+  line-height: 1.6;
+}
+
+/* 投票 / 状态等小按钮 */
+.artalk .atk-actions { color: var(--text-3); }
+.artalk .atk-actions a:hover { color: var(--accent); }
+
+/* 无评论 */
+.artalk .atk-list-no-comment {
+  color: var(--text-2);
+  text-align: center;
+  padding: var(--s-8) 0;
+  font-size: var(--fs-small);
+}
+
+/* 弹层（Artalk 控制中心等）：也换成深色玻璃风 */
+.atk-layer-wrap .atk-layer-dialog {
+  background: rgba(20, 22, 28, .86);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--r-card);
+  color: var(--text-1);
+}
+.atk-layer-wrap .atk-layer-dialog-wrap { border-radius: var(--r-card); }
+.atk-layer-wrap .atk-layer-mask { background: rgba(6, 8, 12, .55); }
+
+/* 输入框 / 下拉等通用元素 */
+.atk-layer-wrap input,
+.atk-layer-wrap select,
+.atk-layer-wrap textarea {
+  background: var(--surface-input);
+  border: 1px solid var(--glass-border-weak);
+  border-radius: 10px;
+  color: var(--text-1);
+}
+.atk-layer-wrap .atk-btn {
+  border-radius: var(--r-pill);
+  border: 1px solid var(--accent);
+  background: var(--accent-weak);
+  color: var(--accent);
+}

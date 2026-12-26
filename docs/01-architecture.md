@@ -29,9 +29,10 @@ liquid-glass-blog/
 │
 ├─ public/
 │  ├─ favicon.svg
-│  ├─ wallpapers/             本地兜底壁纸（webp，3–4 张，<300KB/张）
-│  │  ├─ default-01.webp
-│  │  ├─ default-02.webp
+│  ├─ wallpapers/             本地兜底壁纸（矢量 svg，体积小、离线可用）
+│  │  ├─ default-01.svg
+│  │  ├─ default-02.svg
+│  │  ├─ default-03.svg
 │  │  └─ manifest.json
 │  ├─ fonts/                  自托管子集字体（woff2）
 │  └─ vendor/artalk/          自托管 Artalk 客户端（不依赖 jsDelivr）

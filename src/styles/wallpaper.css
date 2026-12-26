@@ -1,0 +1,38 @@
+/* L3 壁纸层：fixed 全屏图 + 压暗降饱和 + 遮罩 */
+.wallpaper-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-wallpaper);
+  overflow: hidden;
+  background: var(--wallpaper-base);
+}
+
+.wallpaper-layer__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: var(--wallpaper-filter);
+  opacity: 0;
+  transition: opacity var(--dur-wallpaper) var(--ease-out);
+  will-change: opacity;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.wallpaper-layer.is-ready .wallpaper-layer__img { opacity: 1; }
+
+/* 同一会话内跨页复用同一张图：直接显示，不再淡入 */
+.wallpaper-layer.is-instant .wallpaper-layer__img { transition: none; }
+
+.wallpaper-layer__scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--wallpaper-scrim), var(--wallpaper-scrim-linear);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallpaper-layer__img { transition: none; }
+}

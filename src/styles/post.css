@@ -1,0 +1,111 @@
+/* 文章详情页：正文排版（中文优先）+ 评论区外层 */
+
+.post { padding: var(--s-8); }
+.post__head .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-bottom: var(--s-3); }
+.post__title { font-size: var(--fs-display); margin-bottom: var(--s-4); }
+
+/* 正文内衬：更实的半透明底，保证长文可读 */
+.post__body {
+  max-width: var(--w-read);
+  margin-inline: auto;
+  margin-top: var(--s-6);
+  padding: var(--s-6) var(--s-7);
+  background: var(--surface-in-panel);
+  border: 1px solid var(--glass-border-weak);
+  border-radius: var(--r-input);
+  line-height: var(--lh-body);
+  font-size: var(--fs-body);
+  letter-spacing: 0.01em;
+  text-align: start;
+}
+
+.post__body > *:first-child { margin-top: 0; }
+.post__body > *:last-child { margin-bottom: 0; }
+
+.post__body h2 { font-size: var(--fs-h2); margin: 2em 0 0.6em; }
+.post__body h3 { font-size: var(--fs-h3); margin: 1.6em 0 0.5em; }
+.post__body p + p { margin-top: 1.1em; }
+.post__body ul, .post__body ol { margin: 1.1em 0; padding-left: 1.4em; }
+.post__body li + li { margin-top: 0.4em; }
+.post__body strong { color: var(--text-1); font-weight: 600; }
+
+.post__body blockquote {
+  margin: 1.8em 0;
+  padding: 0.2em 0 0.2em 1.1em;
+  border-left: 2px solid var(--accent);
+  border-radius: 0 var(--r-input) var(--r-input) 0;
+  background: var(--surface-input);
+  color: var(--text-1);
+}
+.post__body blockquote p + p { margin-top: 0.8em; }
+
+.post__body figure { margin: 2em 0; }
+.post__body figure img {
+  width: 100%;
+  border-radius: var(--r-code);
+  border: 1px solid var(--glass-border-weak);
+}
+.post__body figcaption {
+  margin-top: 0.6em;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.post__body pre {
+  margin: 1.6em 0;
+  padding: 1em 1.1em;
+  background: var(--surface-code);
+  border: 1px solid var(--glass-border-weak);
+  border-radius: var(--r-code);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.post__body pre code { background: none; padding: 0; border-radius: 0; font-size: inherit; }
+.post__body :not(pre) > code {
+  background: var(--surface-code);
+  border-radius: 6px;
+  padding: 0.12em 0.4em;
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+.post__body hr { margin: 2.4em 0; border: 0; border-top: 1px solid var(--line-weak); }
+
+/* 上一篇 / 下一篇 */
+.post__siblings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-4);
+  margin-top: var(--s-7);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--line-weak);
+}
+.sibling { text-decoration: none; display: block; }
+.sibling span {
+  display: block;
+  margin-bottom: 0.3em;
+  color: var(--text-3);
+  font-size: var(--fs-caption);
+  letter-spacing: var(--tracking-wide);
+}
+.sibling strong { font-family: var(--font-serif); font-weight: 500; font-size: 17px; }
+.sibling:hover strong { color: var(--accent); }
+.sibling--next { text-align: right; }
+
+/* 评论区外层 */
+.comments { padding: var(--s-6) var(--s-8); }
+.comments__title { font-size: var(--fs-h3); margin-bottom: var(--s-2); }
+.comments__hint { color: var(--text-2); font-size: var(--fs-small); margin-bottom: var(--s-4); }
+.comments__empty { color: var(--text-2); font-size: var(--fs-small); }
+
+/* 文章未找到 */
+.post-missing { color: var(--text-2); }
+
+@media (max-width: 767px) {
+  .post { padding: var(--s-5); }
+  .post__body { padding: var(--s-5); }
+  .comments { padding: var(--s-5); }
+  .post__siblings { grid-template-columns: 1fr; }
+  .sibling--next { text-align: left; }
+}

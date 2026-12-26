@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" role="img" aria-label="雨窗">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0a0f15"/>
+      <stop offset="0.5" stop-color="#161d27"/>
+      <stop offset="1" stop-color="#0c1016"/>
+    </linearGradient>
+    <radialGradient id="lamp1" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#e5b27d" stop-opacity="0.5"/>
+      <stop offset="0.55" stop-color="#c88f5f" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#c88f5f" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blur2" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="24"/>
+    </filter>
+    <linearGradient id="sill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0e13"/>
+      <stop offset="1" stop-color="#05070a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#bg2)"/>
+
+  <!-- 远处暖色灯光（散景） -->
+  <g filter="url(#blur2)">
+    <circle cx="300" cy="760" r="120" fill="#d9a36f" opacity="0.16"/>
+    <circle cx="520" cy="830" r="80" fill="#e7b984" opacity="0.13"/>
+    <circle cx="1210" cy="700" r="150" fill="#c88f5f" opacity="0.14"/>
+    <circle cx="1450" cy="820" r="90" fill="#e5b27d" opacity="0.12"/>
+    <circle cx="880" cy="880" r="100" fill="#b9c6d4" opacity="0.07"/>
+  </g>
+  <circle cx="1210" cy="700" r="58" fill="url(#lamp1)"/>
+  <circle cx="300" cy="760" r="44" fill="url(#lamp1)"/>
+
+  <!-- 雨丝：长短不一，略微倾斜 -->
+  <g stroke="#f5f2ea" stroke-linecap="round" fill="none">
+    <g opacity="0.10">
+      <path d="M120 40 L112 190"/><path d="M260 160 L254 260"/><path d="M430 30 L422 220"/>
+      <path d="M610 120 L604 250"/><path d="M790 60 L780 280"/><path d="M960 180 L954 300"/>
+      <path d="M1130 40 L1122 210"/><path d="M1310 130 L1304 280"/><path d="M1480 70 L1472 240"/>
+      <path d="M80 360 L74 470"/><path d="M350 380 L342 560"/><path d="M560 330 L552 500"/>
+      <path d="M730 420 L724 540"/><path d="M1040 350 L1032 520"/><path d="M1250 390 L1244 500"/>
+      <path d="M1420 340 L1412 520"/><path d="M180 560 L174 700"/><path d="M640 590 L632 720"/>
+      <path d="M900 540 L892 660"/><path d="M1560 520 L1552 690"/>
+    </g>
+    <g opacity="0.06">
+      <path d="M40 150 L34 330"/><path d="M220 480 L212 640"/><path d="M500 80 L492 260"/>
+      <path d="M690 260 L682 420"/><path d="M860 300 L852 480"/><path d="M1190 240 L1182 420"/>
+      <path d="M1360 520 L1352 680"/><path d="M1520 200 L1512 380"/><path d="M420 600 L412 760"/>
+      <path d="M1000 620 L992 780"/>
+    </g>
+  </g>
+
+  <!-- 窗沿 -->
+  <rect x="0" y="930" width="1600" height="70" fill="url(#sill)"/>
+  <rect x="0" y="930" width="1600" height="2" fill="#f5f2ea" opacity="0.08"/>
+  <rect x="0" y="0" width="1600" height="1000" fill="url(#bg2)" opacity="0.16"/>
+</svg>

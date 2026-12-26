@@ -1,0 +1,13 @@
+# 本地 / 自建 VPS 起 Artalk 用：
+#   cd artalk && cp .env.example .env && docker compose up -d
+# 线上 Railway：直接部署镜像 artalk/artalk-go:2.11.0，环境变量照 .env.example 填，Volume 挂 /data。
+services:
+  artalk:
+    image: artalk/artalk-go:2.11.0
+    restart: unless-stopped
+    ports:
+      - "23366:23366"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/data

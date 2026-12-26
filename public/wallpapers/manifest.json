@@ -1,0 +1,8 @@
+{
+  "defaults": [
+    { "file": "/wallpapers/default-01.svg", "title": "暮色书窗", "credit": "站点自制" },
+    { "file": "/wallpapers/default-02.svg", "title": "雨窗", "credit": "站点自制" },
+    { "file": "/wallpapers/default-03.svg", "title": "晨茶", "credit": "站点自制" }
+  ],
+  "license": "本站自制矢量壁纸，随站点源码一并提供"
+}

@@ -1,0 +1,69 @@
+/* L2 液态玻璃材质 —— 只有 .panel 类带 backdrop-filter */
+.panel {
+  position: relative;
+  isolation: isolate;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--r-card);
+  box-shadow:
+    var(--glass-shadow),
+    var(--glass-inset-hi),
+    var(--glass-inset-lo),
+    var(--glass-inset-l),
+    var(--glass-inset-r),
+    var(--glass-edge-warm),
+    var(--glass-edge-cool);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
+  color: var(--text-1);
+}
+
+.panel--pill  { border-radius: var(--r-pill); }
+.panel--strong { background: var(--glass-bg-strong); }
+.panel--panel { border-radius: var(--r-panel); }
+
+/* 顶部弧形镜面高光 */
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(120% 60% at 50% -10%, rgba(255,255,255,.22), rgba(255,255,255,0) 60%);
+  mix-blend-mode: screen;
+  z-index: 0;
+}
+
+/* 底部轻微折射暗带 */
+.panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0,0,0,0) 72%, rgba(0,0,0,.14) 100%);
+  z-index: 0;
+}
+
+/* 文字永远在玻璃之上 */
+.panel > * { position: relative; z-index: 1; }
+
+/* 降级 1：不支持 backdrop-filter */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .panel {
+    background: var(--glass-fallback-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .panel--strong { background: var(--glass-fallback-bg-strong); }
+}
+
+/* 降级 2：用户要求降低透明度 */
+@media (prefers-reduced-transparency: reduce) {
+  .panel {
+    background: var(--glass-fallback-bg-strong);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .panel::before, .panel::after { display: none; }
+}
