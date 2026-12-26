@@ -12,5 +12,5 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["src", "api", "vite.config.ts"]
+  "include": ["src", "api", "functions", "vite.config.ts"]
 }

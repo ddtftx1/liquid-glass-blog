@@ -592,7 +592,11 @@ async function handleWallpaper(req: Request): Promise<Response> {
     return json({ ok: false, error: "sfw_required" }, { status: 400 });
   }
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  // Cloudflare（Pages Functions / Worker）用 cf-connecting-ip；Vercel 用 x-forwarded-for
+  const ip =
+    req.headers.get("cf-connecting-ip") ||
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "local";
   const limit = rateLimit(ip);
   if (!limit.ok) {
     return json(

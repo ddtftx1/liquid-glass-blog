@@ -4,5 +4,6 @@ src/generated/
 .env
 .env.local
 .vercel/
+.wrangler/
 .DS_Store
 *.log

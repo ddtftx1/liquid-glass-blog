@@ -66,12 +66,14 @@ tags: [读书, 书房]
 
 ```
 ├─ index.html / post.html / about.html / 404.html   四个页面入口
-├─ api/wallpaper.ts                      壁纸多源代理（Vercel Function，也可被 dev 复用）
+├─ api/wallpaper.ts                      壁纸多源代理（Vercel / Cloudflare Pages 共用的处理器）
+├─ functions/api/wallpaper.ts            Cloudflare Pages Function 入口 → 调 api/wallpaper.ts
 ├─ content/posts/*.md                    文章源文件
 ├─ scripts/build-content.mjs             Markdown → posts.json + feed/sitemap/robots
 ├─ scripts/build-fonts.mjs               中文字体子集裁剪 → public/fonts/*.woff2
 ├─ public/
 │  ├─ favicon.svg
+│  ├─ _headers                           Cloudflare Pages 的缓存 / 安全头
 │  ├─ feed.xml / sitemap.xml / robots.txt  构建期生成（build-content.mjs）
 │  ├─ fonts/noto-{serif,sans}-sc-subset.woff2
 │  ├─ wallpapers/                        本地默认壁纸（default-01~03.svg + manifest.json）
@@ -138,12 +140,25 @@ Railway：部署镜像 `artalk/artalk-go:2.11.0`，环境变量照 `artalk/.env.
 
 ## 部署
 
-1. **前端 → Vercel**：导入本仓库，Build Command `npm run build`、Output `dist`（`vercel.json` 已配）。在 Vercel 环境变量里填 `.env.example` 的前端项（`VITE_*`）与可选的 `UNSPLASH_ACCESS_KEY` / `WALLHAVEN_API_KEY`（服务端专用，不暴露给浏览器）；再配一个 `SITE_URL=https://blog.<域名>` 让 feed/sitemap/robots 里的绝对链接用正式域名（不配则默认 `https://mydesktop2026.dpdns.org`）
+**目前线上：Cloudflare Pages** —— 域名 `mydesktop2026.dpdns.org`（项目名 `1`，`1-1y1.pages.dev`，CNAME 指过去，已开代理）。旁边 `3dgames.mydesktop2026.dpdns.org` 是 Worker `127m-token-maze` 的游戏，别动。
+
+```bash
+npm run build
+npx wrangler pages deploy dist --project-name 1 --branch main   # 需要 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID
+```
+
+- 壁纸接口：`functions/api/wallpaper.ts`（Pages Functions，路由 `/api/wallpaper`）把请求转给共用的 `api/wallpaper.ts`，不用另写后端
+- 缓存 / 安全头：`public/_headers`（等价于 `vercel.json` 里的 headers，构建后落在 `dist/_headers`）
+- Pages 默认会把 `/post.html` 308 到 `/post`（query 保留），站内链接写 `/post.html?slug=…` 没问题，评论的 `pageKey` 用的仍是 `/post.html?slug=…`
+- `VITE_*`、`UNSPLASH_ACCESS_KEY`、`WALLHAVEN_API_KEY`、`SITE_URL` 在 Pages 项目 Environment variables 里配；`SITE_URL` 不配默认就是 `https://mydesktop2026.dpdns.org`
+
+**备选：Vercel**：导入本仓库，Build Command `npm run build`、Output `dist`（`vercel.json` 已配）。在 Vercel 环境变量里填 `.env.example` 的前端项（`VITE_*`）与可选的 `UNSPLASH_ACCESS_KEY` / `WALLHAVEN_API_KEY`（服务端专用，不暴露给浏览器）；再配一个 `SITE_URL=https://blog.<域名>` 让 feed/sitemap/robots 里的绝对链接用正式域名（不配则默认 `https://mydesktop2026.dpdns.org`）
+
 2. **评论 → Railway / VPS**：按上文起 Artalk，绑 `comments.<域名>`
-3. **DNS**：`blog.<域名>` → Vercel；`comments.<域名>` → Artalk 服务
+3. **DNS**：`blog.<域名>` → Vercel / Cloudflare Pages；`comments.<域名>` → Artalk 服务
 4. **Artalk 数据备份**：备份 Volume 里的 `/data/artalk.db`（SQLite 用 `.backup` 或停容器后复制），别只靠容器层
 
-如果托管在 GitHub Pages 这类没有函数的环境：把 `api/wallpaper.ts` 单独部署到 Vercel（或改写为 Worker），再把 `VITE_WALLPAPER_ENDPOINT` 填完整地址即可 —— 前端代码不用改。
+如果托管在 GitHub Pages 这类没有函数的环境：把 `api/wallpaper.ts` 单独部署到 Vercel / Cloudflare Worker，再把 `VITE_WALLPAPER_ENDPOINT` 填完整地址即可 —— 前端代码不用改。
 
 ## 常见问题
 

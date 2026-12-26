@@ -10,6 +10,18 @@
 
 > **如果坚持 GitHub Pages 部署前端**：壁纸代理得单独放到 Cloudflare Worker（免费）或 Vercel 的一个小项目里，前端把 `/api/wallpaper` 写成绝对地址 `VITE_WALLPAPER_ENDPOINT`。本规格默认走 Vercel，一条龙更省事。
 
+## 0.1 当前线上：Cloudflare Pages
+
+- 域名 `mydesktop2026.dpdns.org`，CNAME → `1-1y1.pages.dev`（Cloudflare 代理开）
+- Pages 项目名 **`1`**（legacy Pages，直接上传）；旁边 `3dgames.mydesktop2026.dpdns.org` 是 Worker `127m-token-maze` 的游戏，别动
+- 部署：`npm run build` → `npx wrangler pages deploy dist --project-name 1 --branch main`
+  - 需要环境变量 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`
+  - Termux 的 Node 里 `process.platform` 是 `android`，workerd 的包解析会报 Unsupported platform：先 `npm i @cloudflare/workerd-linux-arm64 --os=linux --cpu=arm64 --force`，再用 `NODE_OPTIONS=--require <把 process.platform 改为 linux 的脚本>` 运行 wrangler（该 153MB 二进制在 Android 上跑不起来，但 wrangler pages deploy 只做静态 + esbuild 打包，不用真的启动它）
+- 壁纸接口：`functions/api/wallpaper.ts`（Pages Functions 文件名即路由 → `/api/wallpaper`），把 `context.request` 传给 `api/wallpaper.ts` 的 `wallpaperHandler(request)`，拿 Web `Response` 原样返回（与 Vercel 共用同一个处理器）
+- 缓存 / 安全头：`public/_headers` → 构建后 `dist/_headers`
+- 历史：曾有一条 Dynamic Redirect 规则（`mydesktop2026.dpdns.org/*` → `3dgames.mydesktop2026.dpdns.org`，ruleset `http_request_dynamic_redirect` id `ea46e6a524dc4c7ea2862f202d17f772`，rule id `533291473d25443ea8c272ae61b0ef6a`），2026-12-26 已用 cf CLI 的 `cf rulesets rules delete` 删掉
+- 注意：Pages 会把 `/post.html` **308** 到 `/post`（query 保留）；站内链接写 `/post.html?slug=…` 没问题，评论 `pageKey` 也未变
+
 ## 1. 前端部署（Vercel）
 
 ### 1.1 仓库准备

@@ -16,8 +16,10 @@ liquid-glass-blog/
 ├─ vercel.json                前端托管配置（缓存、安全头、函数路由）
 ├─ README.md
 │
-├─ api/                       Vercel Functions（Node，非常驻）
+├─ api/                       壁纸处理器（Vercel Function / Cloudflare Pages Function 共用）
 │  └─ wallpaper.ts            GET /api/wallpaper  壁纸多源代理（唯一后端接口）
+├─ functions/
+│  └─ api/wallpaper.ts        Cloudflare Pages Function 入口 → 调 api/wallpaper.ts
 │
 ├─ content/
 │  └─ posts/                  文章源文件（Markdown + front-matter）
@@ -31,6 +33,7 @@ liquid-glass-blog/
 │
 ├─ public/
 │  ├─ favicon.svg
+│  ├─ _headers                Cloudflare Pages 的缓存 / 安全头
 │  ├─ wallpapers/             本地兜底壁纸（矢量 svg，体积小、离线可用）
 │  │  ├─ default-01.svg
 │  │  ├─ default-02.svg
