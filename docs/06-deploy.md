@@ -13,6 +13,7 @@
 ## 0.1 当前线上：Cloudflare Pages
 
 - 域名 `mydesktop2026.dpdns.org`，CNAME → `1-1y1.pages.dev`（Cloudflare 代理开）
+- `mydesktop2025.dpdns.org` 也挂到同一个 Pages 项目（CNAME → `1-1y1.pages.dev`，2026-12-26 加）：两个域名都通到同一份站点；`SITE_URL` 仍用 2026
 - Pages 项目名 **`1`**（legacy Pages，直接上传）；旁边 `3dgames.mydesktop2026.dpdns.org` 是 Worker `127m-token-maze` 的游戏，别动
 - 部署：`npm run build` → `npx wrangler pages deploy dist --project-name 1 --branch main`
   - 需要环境变量 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`
