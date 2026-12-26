@@ -1,0 +1,135 @@
+/** 评论 / 账号接口共用的小工具（Cookie、密码哈希、当前用户） */
+
+export const COOKIE_NAME = "shijian_session";
+export const SESSION_DAYS = 30;
+
+export interface SessionUser {
+  id: number;
+  name: string;
+  role: string;
+}
+
+export interface CommentEnv {
+  DB: D1Database;
+  ADMIN_NAME?: string;
+  ADMIN_EMAIL?: string;
+  ADMIN_GITHUB?: string;
+  SITE_URL?: string;
+  CF_ACCOUNT_ID?: string;
+  CF_EMAIL_TOKEN?: string;
+  CLOUDFLARE_API_TOKEN?: string;
+  MAIL_FROM?: string;
+  RESEND_API_KEY?: string;
+  RESEND_FROM?: string;
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+}
+
+export function json(data: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      ...headers,
+    },
+  });
+}
+
+export function jsonError(error: string, status = 400): Response {
+  return json({ ok: false, error }, status);
+}
+
+export function getCookie(request: Request, name: string): string | null {
+  const header = request.headers.get("cookie") || "";
+  for (const part of header.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx < 0) continue;
+    const key = part.slice(0, idx).trim();
+    if (key === name) return decodeURIComponent(part.slice(idx + 1).trim());
+  }
+  return null;
+}
+
+export function sessionCookie(token: string, maxAgeSeconds: number, request: Request): string {
+  const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
+  if (maxAgeSeconds <= 0) {
+    return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
+  }
+  return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure}`;
+}
+
+export function randomHex(bytes: number): string {
+  const buf = new Uint8Array(bytes);
+  crypto.getRandomValues(buf);
+  return [...buf].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** PBKDF2-SHA256（WebCrypto，Cloudflare Workers 原生支持） */
+export async function hashPassword(password: string, salt: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, [
+    "deriveBits",
+  ]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: enc.encode(salt), iterations: 100_000, hash: "SHA-256" },
+    key,
+    256,
+  );
+  return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+export { timingSafeEqual };
+
+export async function currentUser(request: Request, db: D1Database): Promise<SessionUser | null> {
+  const token = getCookie(request, COOKIE_NAME);
+  if (!token) return null;
+  const row = await db
+    .prepare(
+      `SELECT u.id AS id, u.name AS name, u.role AS role, s.expires_at AS expires_at
+         FROM sessions s JOIN users u ON u.id = s.user_id
+        WHERE s.token = ?`,
+    )
+    .bind(token)
+    .first<{ id: number; name: string; role: string; expires_at: number }>();
+  if (!row) return null;
+  if (Number(row.expires_at) < Date.now()) {
+    await db.prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
+    return null;
+  }
+  return { id: Number(row.id), name: row.name, role: row.role };
+}
+
+export async function createSession(
+  db: D1Database,
+  userId: number,
+  request: Request,
+): Promise<{ token: string; maxAge: number }> {
+  const token = randomHex(32);
+  const maxAge = SESSION_DAYS * 86_400;
+  await db
+    .prepare("INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+    .bind(token, userId, Date.now() + maxAge * 1000, new Date().toISOString())
+    .run();
+  void request;
+  return { token, maxAge };
+}
+
+export async function readJson(request: Request): Promise<Record<string, unknown> | null> {
+  try {
+    const data = (await request.json()) as unknown;
+    if (!data || typeof data !== "object") return null;
+    return data as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}

@@ -18,6 +18,9 @@ export interface Post {
   readingMinutes: number;
   words: number;
   history?: PostHistory;
+  /** 每篇文章都必须有封面：front-matter 的 cover，或构建时生成的 /covers/<slug>.svg */
+  cover: string;
+  coverAlt?: string;
 }
 
 export interface PostsData {

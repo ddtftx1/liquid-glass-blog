@@ -1,6 +1,7 @@
 // 构建期把 content/posts/*.md 渲染成 src/generated/posts.json
 // 运行：npm run content（dev/build 会自动先跑）
 
+import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -38,6 +39,157 @@ function postLink(slug) {
   return `${siteUrl}/post.html?slug=${encodeURIComponent(slug)}`;
 }
 
+/* ── 文章封面：每篇都要有；没在 front-matter 里指定 cover 就按主题生成一张 SVG ── */
+
+function hashString(value) {
+  let h = 2166136261;
+  for (let i = 0; i < value.length; i++) {
+    h ^= value.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+const COVER_PALETTES = {
+  paper: {
+    bg: "#EFE9DD",
+    ink: "#211C15",
+    soft: "rgba(33,28,21,.55)",
+    line: "rgba(33,28,21,.3)",
+    accent: "#9A6B3F",
+  },
+  ink: {
+    bg: "#14181E",
+    ink: "#F2EDE2",
+    soft: "rgba(242,237,226,.55)",
+    line: "rgba(242,237,226,.28)",
+    accent: "#C8A27A",
+  },
+};
+
+const COVER_WHALE =
+  "M8 36C13 19 36 11 57 17c8 2 16 7 21 14 7-8 17-15 29-19-2 9-4 17-8 23 7 4 13 10 17 17-10-3-20-4-29-3-11 13-41 17-60 8C17 53 9 45 8 36Z";
+
+function coverKind(post) {
+  const text = `${post.title} ${post.tags.join(" ")} ${post.summary}`;
+  if (/雨|雪|夜/.test(text)) return "rain";
+  if (/茶|水|杯|咖啡/.test(text)) return "tea";
+  if (/书|读|房|架/.test(text)) return "books";
+  return "whale";
+}
+
+function coverTitleLines(title) {
+  const chars = [...title.trim()];
+  const perLine = chars.length <= 6 ? 7 : 8;
+  const lines = [];
+  for (let i = 0; i < chars.length && lines.length < 3; i += perLine) {
+    lines.push(chars.slice(i, i + perLine).join(""));
+  }
+  if (chars.length > lines.length * perLine) {
+    lines[lines.length - 1] = `${lines[lines.length - 1].slice(0, -1)}…`;
+  }
+  return lines;
+}
+
+function coverMotif(kind, p) {
+  const ink = p.ink;
+  const accent = p.accent;
+
+  if (kind === "rain") {
+    const drops = [];
+    for (let i = 0; i < 14; i++) {
+      const x = 760 + ((i * 37) % 380);
+      const y = 128 + ((i * 53) % 240);
+      drops.push(
+        `<line x1="${x}" y1="${y}" x2="${x - 14}" y2="${y + 26}" stroke="${accent}" stroke-width="1.6" opacity=".45" stroke-linecap="round"/>`,
+      );
+    }
+    return `<g>
+      <rect x="830" y="150" width="230" height="260" fill="none" stroke="${ink}" stroke-width="2.5" opacity=".8"/>
+      <line x1="945" y1="150" x2="945" y2="410" stroke="${ink}" stroke-width="2" opacity=".55"/>
+      <line x1="830" y1="280" x2="1060" y2="280" stroke="${ink}" stroke-width="2" opacity=".55"/>
+      ${drops.join("")}
+      <ellipse cx="920" cy="468" rx="70" ry="9" fill="none" stroke="${accent}" stroke-width="1.6" opacity=".5"/>
+      <ellipse cx="1030" cy="486" rx="40" ry="6" fill="none" stroke="${accent}" stroke-width="1.4" opacity=".35"/>
+    </g>`;
+  }
+
+  if (kind === "tea") {
+    return `<g fill="none" stroke="${ink}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M850 300h180c0 72-26 110-90 110s-90-38-90-110Z"/>
+      <path d="M1030 320c42 2 44 58 2 62"/>
+      <line x1="820" y1="438" x2="1080" y2="438" stroke-width="2" opacity=".45"/>
+      <path d="M900 262c-14-24 14-38 0-62" stroke="${accent}" stroke-width="2" opacity=".55"/>
+      <path d="M948 268c-14-24 14-38 0-62" stroke="${accent}" stroke-width="2" opacity=".55"/>
+      <path d="M995 262c-14-24 14-38 0-62" stroke="${accent}" stroke-width="2" opacity=".55"/>
+    </g>`;
+  }
+
+  if (kind === "books") {
+    return `<g fill="none" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round">
+      <rect x="830" y="330" width="230" height="34"/>
+      <rect x="850" y="292" width="190" height="34"/>
+      <rect x="842" y="254" width="206" height="34"/>
+      <rect x="990" y="178" width="40" height="76" transform="rotate(7 1010 216)"/>
+      <path d="M770 392h300" stroke="${accent}" stroke-width="1.8" opacity=".45"/>
+      <path d="M812 256v108M858 258v72M884 260v72" stroke="${accent}" stroke-width="1.4" opacity=".5"/>
+    </g>`;
+  }
+
+  return `<g transform="translate(800 200) scale(2.1)" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round">
+      <path d="${COVER_WHALE}"/>
+      <circle cx="35" cy="26" r="2.8" fill="${ink}" stroke="none"/>
+      <path d="M14 58c32 16 78 12 108-10" stroke="${accent}" stroke-width="1.8" opacity=".5"/>
+      <path d="M30 74c24 10 58 8 84-6" stroke="${accent}" stroke-width="1.5" opacity=".35"/>
+    </g>`;
+}
+
+function buildCoverSvg(post) {
+  const kind = coverKind(post);
+  const hash = hashString(post.slug);
+  const palette = kind === "rain" || hash % 3 === 0 ? COVER_PALETTES.ink : COVER_PALETTES.paper;
+  const p = palette;
+  const lines = coverTitleLines(post.title);
+  const size = lines.length === 1 ? 104 : lines.length === 2 ? 90 : 78;
+  const lineHeight = Math.round(size * 1.22);
+  const startY = lines.length === 1 ? 300 : lines.length === 2 ? 255 : 215;
+  const serif = `font-family="'Noto Serif SC','Source Han Serif SC','Songti SC','SimSun',serif"`;
+  const sans = `font-family="'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif"`;
+  const mono = `font-family="'JetBrains Mono','SFMono-Regular',Consolas,monospace"`;
+
+  const titleSvg = lines
+    .map(
+      (line, i) =>
+        `<text x="76" y="${startY + i * lineHeight}" ${serif} font-size="${size}" font-weight="600" fill="${p.ink}" letter-spacing="2">${escapeXml(line)}</text>`,
+    )
+    .join("\n    ");
+
+  const ruleY = startY + (lines.length - 1) * lineHeight + 38;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="${escapeXml(post.title)} · 封面">
+  <title>${escapeXml(post.title)} · 拾笺</title>
+  <rect width="1200" height="630" fill="${p.bg}"/>
+  <rect x="40" y="40" width="1120" height="550" fill="none" stroke="${p.line}" stroke-width="1.5"/>
+  <text x="76" y="88" ${sans} font-size="18" letter-spacing="6" fill="${p.soft}">拾笺 · 文章</text>
+  <text x="1124" y="88" text-anchor="end" ${mono} font-size="17" letter-spacing="3" fill="${p.soft}">${escapeXml(post.date.replaceAll("-", " / "))}</text>
+  <line x1="76" y1="108" x2="1124" y2="108" stroke="${p.line}" stroke-width="1"/>
+  ${titleSvg}
+  <line x1="76" y1="${ruleY}" x2="164" y2="${ruleY}" stroke="${p.accent}" stroke-width="2.5"/>
+  ${coverMotif(kind, p)}
+  <text x="76" y="512" ${sans} font-size="19" letter-spacing="2" fill="${p.soft}">文 / ddtftx1</text>
+  <text x="76" y="550" ${mono} font-size="15" letter-spacing="2" fill="${p.accent}">${escapeXml(post.tags.map((t) => `#${t}`).join("  ") || "#拾笺")}</text>
+  <g transform="translate(1032 428)">
+    <rect width="66" height="66" rx="6" fill="none" stroke="${p.accent}" stroke-width="2.5"/>
+    <text x="33" y="29" text-anchor="middle" ${serif} font-size="23" fill="${p.accent}">拾</text>
+    <text x="33" y="56" text-anchor="middle" ${serif} font-size="23" fill="${p.accent}">笺</text>
+  </g>
+  <g transform="translate(1024 508) scale(.44)" fill="${p.accent}" opacity=".9">
+    <path d="${COVER_WHALE}"/>
+  </g>
+</svg>
+`;
+}
+
 /** RSS 2.0：只输出摘要，不输出全文（全文在站内看） */
 async function writeFeed(posts) {
   const items = posts
@@ -47,7 +199,8 @@ async function writeFeed(posts) {
       <link>${escapeXml(postLink(p.slug))}</link>
       <guid isPermaLink="true">${escapeXml(postLink(p.slug))}</guid>
       <pubDate>${rfc822(p.date)}</pubDate>
-      <description>${escapeXml(p.summary)}</description>
+      <description>${escapeXml(p.summary)}</description>${p.cover ? `
+      <enclosure url="${escapeXml(siteUrl + p.cover)}" length="0" type="image/svg+xml"/>` : ""}
     </item>`,
     )
     .join("\n");
@@ -81,6 +234,7 @@ async function writeSitemap(posts) {
     { loc: `${siteUrl}/moments.html` },
     { loc: `${siteUrl}/music.html` },
     { loc: `${siteUrl}/stats.html` },
+    { loc: `${siteUrl}/guestbook.html` },
   ];
 
   const body = urls
@@ -488,6 +642,7 @@ async function build() {
       words,
     };
     if (data.updated) post.updated = String(data.updated).trim();
+    if (data.cover) post.cover = String(data.cover).trim();
     const history = gitHistory(path.join("content", "posts", filename));
     if (history) post.history = history;
 
@@ -495,6 +650,22 @@ async function build() {
   }
 
   posts.sort((a, b) => b.date.localeCompare(a.date));
+
+  // 每篇文章都要有封面：front-matter 没写 cover 就按主题生成一张 SVG
+  const coversDir = path.join(publicDir, "covers");
+  await mkdir(coversDir, { recursive: true });
+  for (const post of posts) {
+    const coverMissing =
+      !post.cover ||
+      (post.cover.startsWith("/") && !existsSync(path.join(publicDir, post.cover)));
+    if (coverMissing) {
+      if (post.cover) console.warn(`[content] ${post.slug}: cover 文件不存在（${post.cover}），改成自动生成`);
+      await writeFile(path.join(coversDir, `${post.slug}.svg`), buildCoverSvg(post), "utf8");
+      post.cover = `/covers/${post.slug}.svg`;
+    }
+    if (!post.coverAlt) post.coverAlt = `${post.title} · 封面`;
+  }
+  console.log(`[content] ${posts.length} 张文章封面 → public/covers/`);
 
   const tagSet = new Set();
   for (const post of posts) for (const tag of post.tags) tagSet.add(tag);

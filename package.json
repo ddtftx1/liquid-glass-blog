@@ -3,12 +3,14 @@
   "private": true,
   "version": "0.2.0",
   "type": "module",
-  "description": "Liquid Glass 个人博客：Vite + 原生 TS，Artalk 评论，多源壁纸代理",
+  "description": "Liquid Glass 个人博客：Vite + 原生 TS，Cloudflare Pages Functions + D1 账号评论，多源壁纸代理",
   "scripts": {
     "dev": "node scripts/build-content.mjs && vite",
     "build": "node scripts/build-content.mjs && vite build",
     "preview": "vite preview",
     "content": "node scripts/build-content.mjs",
+    "new": "node scripts/new-post.mjs",
+    "publish": "bash scripts/publish.sh",
     "fonts": "node scripts/build-fonts.mjs",
     "typecheck": "tsc --noEmit"
   },

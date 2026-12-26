@@ -57,6 +57,8 @@ export default defineConfig({
         moments: path.resolve(root, "moments.html"),
         music: path.resolve(root, "music.html"),
         stats: path.resolve(root, "stats.html"),
+        guestbook: path.resolve(root, "guestbook.html"),
+        login: path.resolve(root, "login.html"),
         notfound: path.resolve(root, "404.html"),
       },
     },

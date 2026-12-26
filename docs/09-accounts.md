@@ -1,0 +1,63 @@
+# 09 · 账号与评论区（Cloudflare Pages Functions + D1）
+
+> 2026-12-26 起，评论 / 账号 / 阅读量都走 Pages Functions + D1，不再依赖 Artalk。
+> 旧的 `artalk/`、`public/vendor/artalk/`、`src/styles/artalk-override.css` 留作参考，页面已不引用。
+
+## 数据表（D1 `blog-comments`，binding `DB`）
+
+- `users`：`id, name, name_key, email, email_key, password_hash, salt, role('admin'|'reader'), provider('email'|'github'|'google'), provider_id, created_at`
+- `sessions`：`token, user_id, expires_at（毫秒）, created_at`；Cookie `shijian_session`（HttpOnly, SameSite=Lax, Secure, 30 天）
+- `email_codes`：`id, email_key, code, expires_at, used, created_at`；验证码 6 位、10 分钟有效、同邮箱 60 秒冷却、10 分钟最多 5 封
+- `comments`：`id, slug, user_id, parent_id, content, created_at, deleted`；评论 2–1000 字、10 秒冷却、一层回复
+- `views`：`slug, count, updated_at`
+
+首次建库：`npx wrangler d1 execute blog-comments --remote --file=db/schema.sql`
+老库升级（加 email/provider 列 + `email_codes`）：`npx wrangler d1 execute blog-comments --remote --file=db/migrate-2026-12-email.sql`
+
+## 接口（`functions/api/auth.ts`）
+
+| 方法 | 请求 | 说明 |
+| --- | --- | --- |
+| GET | `/api/auth` | `{ ok, user, account: { email, provider, hasPassword }, providers: { github, google, mail } }` |
+| POST | `{ action: "send-code", email }` | 发 6 位验证码；`exists` 告诉前端这个邮箱是否已注册；`pendingVerify` 表示 Cloudflare 免费版要先验证收件地址 |
+| POST | `{ action: "verify", email, code, name?, password? }` | 老邮箱=登录，新邮箱=自动注册（`name` 选填，不填从邮箱前缀生成；`password` 选填） |
+| POST | `{ action: "login", email? \| name?, password }` | 密码登录 |
+| POST | `{ action: "bind-email", email, code }` | 登录后绑定 / 换绑邮箱（验证码同 `send-code`） |
+| POST | `{ action: "set-password", password, oldPassword? }` | 登录后设置 / 修改密码；原来有密码必须先给 `oldPassword` |
+| POST | `{ action: "logout" }` | 退出并清 Cookie |
+| POST | `{ action: "github-start" }` | GitHub 设备码流程开始 → `deviceCode / userCode / verificationUri / interval / expiresIn` |
+| POST | `{ action: "github-poll", deviceCode }` | 轮询；未授权返回 `{ pending: true }`，成功写 Cookie 并返回 `user` |
+| GET | `?action=google&next=/path` | 302 到 Google OAuth（需配 `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`） |
+| GET | `?action=google-callback&code&state` | 换 token → 拿 userinfo → 登录 / 注册 → 302 回 `next` |
+
+## 第三方登录
+
+- **GitHub**：设备码流程（`github.com/login/device` 输入 8 位码），只需要 `GITHUB_CLIENT_ID`；默认用 GitHub CLI 的公开 client_id `178c6fc778ccc68e1d6a`，换成自己的 OAuth App（开 Device Flow）也行。授权范围 `read:user user:email`。
+- **Google**：标准 OAuth 2.0 授权码流程，需在 Google Cloud 建 OAuth 客户端，重定向地址填 `https://mydesktop2026.dpdns.org/api/auth?action=google-callback`；把 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` 配到 Pages 项目（secret 或 var）。两个都没配时按钮不显示。
+- 第三方登录成功会自动建档（`provider` + `provider_id`）；如果 GitHub 返回的邮箱已经绑过现有账号，会自动并到那个账号上。
+
+## 管理员（博主）
+
+- 按三个条件认：`ADMIN_NAME`（默认 `ddtftx1`）、`ADMIN_EMAIL`（`ddtftx1@outlook.com`）、`ADMIN_GITHUB`（`ddtftx1`）。
+- 用 GitHub `@ddtftx1` 登录，或邮箱 `ddtftx1@outlook.com` 验证，都会是 `role='admin'`，评论带「博主」徽章、可删任何评论。
+- 目前库里已有管理员账号：`ddtftx1`（邮箱 `ddtftx1@outlook.com`，没设密码；登录后在 `/login` 的账号面板里自己设）。
+
+## 登录页（`/login.html`）
+
+- 未登录：第三方按钮（以 GitHub 继续 / 以 Google 继续）+ 邮箱验证码 / 密码登录；`?next=/post?slug=…` 登录后跳回去。
+- 已登录：显示当前身份（博主徽章）、邮箱绑定状态、设置/修改密码、继续链接。
+- 第三方登录（GitHub 设备码 / Google 回跳）完成后直接登录，留在 `/login` 显示「推荐绑定邮箱并设置密码」的提示面板。
+- 导航栏自动多一个入口：未登录显示「登录」，登录后显示「账号」（`src/lib/shell.ts` 注入）。
+
+## 发邮件（`functions/api/_mail.ts`）
+
+- 优先 `RESEND_API_KEY`（+ `RESEND_FROM`，不填用 `MAIL_FROM`）。
+- 否则走 Cloudflare Email Sending REST（`CF_ACCOUNT_ID` + `CF_EMAIL_TOKEN || CLOUDFLARE_API_TOKEN`，发信域名已 onboard：`mydesktop2026.dpdns.org`，`return_path=cf-bounce.mydesktop2026.dpdns.org`）。
+- **Cloudflare 免费版限制**：只能发给 Email Routing 里验证过的地址。第一次给某邮箱发码前，函数会把它加到 destination addresses，Cloudflare 会发一封验证邮件；用户点完链接回来再点「发送验证码」即可。返回 `pendingVerify: true` 时前端会给出这句提示。
+- 验证码邮件：`拾笺 · 邮箱验证码 xxxxxx`，10 分钟有效。
+
+## 环境变量（wrangler.toml `[vars]` 与 Pages secrets）
+
+- vars：`SITE_URL`、`ADMIN_NAME`、`ADMIN_EMAIL`、`ADMIN_GITHUB`、`CF_ACCOUNT_ID`、`MAIL_FROM`、`GITHUB_CLIENT_ID`
+- secrets：`CLOUDFLARE_API_TOKEN`（发信）、可选 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`、可选 `RESEND_API_KEY`
+- 设置 secret：`printf '%s' "$VALUE" | npx wrangler pages secret put NAME --project-name 1`

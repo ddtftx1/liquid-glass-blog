@@ -1,0 +1,24 @@
+name = "1"
+compatibility_date = "2026-12-26"
+pages_build_output_dir = "dist"
+
+# 评论 / 账号的数据（Cloudflare D1）。首次部署先执行：
+#   npx wrangler d1 execute blog-comments --remote --file=db/schema.sql
+# 老库升级（已存在 users/comments/views 表）执行：
+#   npx wrangler d1 execute blog-comments --remote --file=db/migrate-2026-12-email.sql
+[[d1_databases]]
+binding = "DB"
+database_name = "blog-comments"
+database_id = "b4b67a85-ae39-4c88-a95f-60a8f0433d59"
+
+[vars]
+SITE_URL = "https://mydesktop2026.dpdns.org"
+ADMIN_NAME = "ddtftx1"
+ADMIN_EMAIL = "ddtftx1@outlook.com"
+# 博主的 GitHub 账号（用 GitHub 登录时按这个认管理员）
+ADMIN_GITHUB = "ddtftx1"
+CF_ACCOUNT_ID = "bb3d2dd55aa11259d52e7c69791d3c36"
+MAIL_FROM = "noreply@mydesktop2026.dpdns.org"
+# GitHub 登录走设备码流程，只需要 client_id（默认用 GitHub CLI 的公开 client_id，换成自己的 OAuth App 也行）
+GITHUB_CLIENT_ID = "178c6fc778ccc68e1d6a"
+# Google 登录需要在项目里配 GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET（secret），配了才会显示按钮

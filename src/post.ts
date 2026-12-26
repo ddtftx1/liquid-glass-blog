@@ -5,7 +5,6 @@ import "./styles/wallpaper.css";
 import "./styles/glass.css";
 import "./styles/layout.css";
 import "./styles/post.css";
-import "./styles/artalk-override.css";
 
 import { escapeHtml } from "./lib/dom";
 import { mountComments } from "./lib/comments";
@@ -19,6 +18,18 @@ const siblings = document.getElementById("post-siblings");
 
 function setMetaDescription(text: string): void {
   document.querySelector('meta[name="description"]')?.setAttribute("content", text);
+  setMeta("property", "og:description", text);
+  setMeta("name", "twitter:description", text);
+}
+
+function setMeta(attr: "name" | "property", key: string, content: string): void {
+  let el = document.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
+  if (!el) {
+    el = document.createElement("meta");
+    el.setAttribute(attr, key);
+    document.head.appendChild(el);
+  }
+  el.setAttribute("content", content);
 }
 
 function renderHead(post: Post): void {
@@ -29,12 +40,51 @@ function renderHead(post: Post): void {
   const history = post.history
     ? `<p class="meta post__history">文章历史 · 修改 ${post.history.commits} 次 · 最后更改于 <time datetime="${post.history.last}">${post.history.last}</time></p>`
     : "";
+  const cover = post.cover
+    ? `<figure class="post__cover"><img src="${escapeHtml(post.cover)}" alt="${escapeHtml(post.coverAlt ?? `${post.title} 的封面`)}" decoding="async" fetchpriority="high"></figure>`
+    : "";
   head.innerHTML = `
-    <p class="meta"><time datetime="${post.date}">${post.date}</time> · ${post.readingMinutes} 分钟</p>
+    <p class="meta"><time datetime="${post.date}">${post.date}</time> · ${post.readingMinutes} 分钟<span id="post-views"></span></p>
     <h1 class="post__title">${escapeHtml(post.title)}</h1>
     ${tags}
     ${history}
+    ${cover}
   `;
+}
+
+/** 阅读量：同一天只算一次（localStorage 记日期，刷新不重复 +1） */
+async function initViews(slug: string): Promise<void> {
+  const el = document.getElementById("post-views");
+  if (!el) return;
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const key = `viewed:${slug}`;
+  let seen = "";
+  try {
+    seen = localStorage.getItem(key) || "";
+  } catch {
+    seen = "";
+  }
+  try {
+    const res = seen === today
+      ? await fetch(`/api/views?slug=${encodeURIComponent(slug)}`)
+      : await fetch("/api/views", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ slug }),
+        });
+    if (!res.ok) return;
+    const data = (await res.json()) as { ok?: boolean; count?: number };
+    if (!data.ok || typeof data.count !== "number") return;
+    el.textContent = ` · ${data.count} 次阅读`;
+    try {
+      localStorage.setItem(key, today);
+    } catch {
+      /* 隐私模式无所谓 */
+    }
+  } catch {
+    /* 统计失败不影响看文章 */
+  }
 }
 
 function renderSiblings(post: Post): void {
@@ -84,8 +134,17 @@ function main(): void {
   if (!post) {
     renderMissing();
   } else {
-    document.title = `${post.title} · 拾笺`;
+    const pageTitle = `${post.title} · 拾笺`;
+    document.title = pageTitle;
     setMetaDescription(post.summary);
+    setMeta("property", "og:site_name", "拾笺");
+    setMeta("property", "og:title", pageTitle);
+    setMeta("property", "og:type", "article");
+    setMeta("property", "og:url", window.location.href);
+    setMeta("property", "article:published_time", post.date);
+    setMeta("name", "twitter:card", "summary_large_image");
+    setMeta("name", "twitter:title", pageTitle);
+    if (post.cover) setMeta("property", "og:image", new URL(post.cover, window.location.origin).href);
     renderHead(post);
     if (body) {
       body.innerHTML = post.html;
@@ -97,7 +156,10 @@ function main(): void {
   // 放在 renderMissing 之后：没有评论区时 dock 的「评」才会被隐藏
   initCommon("post");
 
-  if (post) mountComments(post.slug, post.title);
+  if (post) {
+    mountComments(post.slug, post.title);
+    void initViews(post.slug);
+  }
 }
 
 main();
