@@ -78,6 +78,9 @@ async function writeSitemap(posts) {
     { loc: `${siteUrl}/tags.html` },
     { loc: `${siteUrl}/talks.html` },
     { loc: `${siteUrl}/friends.html` },
+    { loc: `${siteUrl}/moments.html` },
+    { loc: `${siteUrl}/music.html` },
+    { loc: `${siteUrl}/stats.html` },
   ];
 
   const body = urls
