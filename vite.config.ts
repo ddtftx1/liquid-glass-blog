@@ -22,7 +22,13 @@ function wallpaperDevApi(): Plugin {
           const response = await handler(new Request(url));
           res.statusCode = response.status;
           response.headers.forEach((value, key) => res.setHeader(key, value));
-          res.end(await response.text());
+          // 二进制（?img= 代理回来的图）必须走 arrayBuffer，用 text() 会把字节搞坏
+          const type = response.headers.get("content-type") || "";
+          if (type.startsWith("image/")) {
+            res.end(Buffer.from(await response.arrayBuffer()));
+          } else {
+            res.end(await response.text());
+          }
         } catch (err) {
           res.statusCode = 500;
           res.setHeader("content-type", "application/json; charset=utf-8");

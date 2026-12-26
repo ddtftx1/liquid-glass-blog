@@ -181,6 +181,7 @@ dialog.wallpaper-sheet {
   z-index: var(--z-modal);
 }
 dialog.wallpaper-sheet::backdrop { background: rgba(6, 8, 12, .45); }
+dialog.wallpaper-sheet { overscroll-behavior: contain; }
 .wallpaper-sheet__head {
   display: flex;
   align-items: center;
@@ -199,6 +200,12 @@ dialog.wallpaper-sheet::backdrop { background: rgba(6, 8, 12, .45); }
 }
 .wallpaper-sheet__close:hover { color: var(--text-1); }
 .wallpaper-sheet__sources { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.wallpaper-sheet__label {
+  margin: var(--s-4) 0 var(--s-2);
+  font-size: var(--fs-caption);
+  letter-spacing: var(--tracking-wide);
+  color: var(--text-3);
+}
 .wp-source {
   padding: 6px 14px;
   border: 1px solid var(--glass-border-weak);
@@ -214,6 +221,13 @@ dialog.wallpaper-sheet::backdrop { background: rgba(6, 8, 12, .45); }
   background: var(--accent-weak);
 }
 .wp-source:disabled { opacity: .5; cursor: progress; }
+/* 未勾选 / 勾选态：勾选的用焦糖棕实边 + 前面打个点，一眼能看出是多选 */
+.wp-source[aria-pressed="true"]::before { content: "✓ "; }
+.wp-source.is-off-orientation { opacity: .45; text-decoration: line-through; }
+.wp-source.is-unavailable { opacity: .35; cursor: not-allowed; }
+.wp-source--all {
+  border-style: dashed;
+}
 .wallpaper-sheet__actions { margin-top: var(--s-4); }
 .wp-next {
   padding: 8px 18px;

@@ -1,5 +1,17 @@
 # 05 · 壁纸多源 Adapter 设计
 
+## 0. 现状（v0.3 已实现）
+
+- 源：`local`（本地 SVG）、`bing`（必应每日，横 1920×1080 / 竖 1080×1920）、`picsum`（Lorem Picsum）、`nekos`（仅竖图）、`wallhaven`（SFW）、`unsplash`（需 key）；`random` 保留为服务端随机。
+- 方向：`landscape | portrait | any`。源可在 `src/data/site.ts` 里声明 `orientations`（如 nekos 只有 `portrait`），不兼容时 UI 标灰并在勾选时自动切方向。
+- 多选：`localStorage.wp` 存 `{ sources: string[], orientation, url, ... }`；点「换一张」时对勾选的远程源**随机洗牌后依次尝试**（不做并行竞速，否则快的源永远赢）。
+- 图片代理：`GET /api/wallpaper?img=<url>`，白名单域名、`cache-control: public, s-maxage=86400`。浏览器直连失败时前端自动退到它。
+- 元信息：`GET /api/wallpaper?meta=1` → 服务端当前可用的源（没配 `UNSPLASH_ACCESS_KEY` 就没有 unsplash）。
+- 服务端候选池缓存 TTL 10 分钟；每实例 30 次/分钟；`cache-control: no-store`（这样「换一张」才每次都不一样）。
+- 「完全随机」= 前端勾选全部可用源（`全选 · 完全随机`），不再单独有一个 random 按钮。
+- 已知坑：nekos.best 图片对浏览器 UA 返回 403 → 图片代理固定用非浏览器 UA；nekos 单张 PNG 2–4MB → 服务端筛掉面积 > 2.4MP 的。
+- 越界回弹：`overscroll-behavior-y: none`（html+body）+ `src/lib/overscroll.ts` 的 touchmove 兜底，防止页面顶部被拉伸时壁纸跟着变形。
+
 ## 1. 结构总览：两层 adapter
 
 ```

@@ -2,12 +2,20 @@
  * GET /api/wallpaper —— 壁纸多源代理（Vercel Function / 本地 Vite dev 共用）
  *
  * 前端永远只认这一个接口；第三方 key、SFW 过滤、超时、缓存都在这里。
- * 支持 source = wallhaven | nekos | waifu | unsplash | random
+ *
+ * source:
+ *   bing      必应每日壁纸（HPImageArchive，横屏 1920x1080 / 竖屏 1080x1920）
+ *   picsum    Lorem Picsum（Unsplash 摄影图库，横竖都支持）
+ *   wallhaven Wallhaven（purity=100 写死 + 出口复核）
+ *   nekos     nekos.best（二次元插画，**只有竖图**）
+ *   waifu     waifu.pics（SFW，只允许 /sfw/）
+ *   unsplash  Unsplash API（需要 UNSPLASH_ACCESS_KEY）
+ *   random    在支持当前方向的源里随机挑，失败自动换下一个
  */
 
 export const config = { runtime: "nodejs20.x" };
 
-const ALLOWED_SOURCES = new Set(["wallhaven", "nekos", "waifu", "unsplash"]);
+const ALLOWED_SOURCES = new Set(["wallhaven", "nekos", "waifu", "unsplash", "bing", "picsum"]);
 const ORIENTATIONS = new Set(["landscape", "portrait", "any"]);
 const FAIL_FALLBACK = "/wallpapers/default-01.svg";
 
@@ -19,10 +27,20 @@ const IMG_HOSTS = new Set([
   "cdn.waifu.pics",
   "api.waifu.pics",
   "images.unsplash.com",
+  "www.bing.com",
+  "cn.bing.com",
+  "picsum.photos",
+  "fastly.picsum.photos",
 ]);
+
+/** 只能出某个方向的源（没列出来的表示横竖都行） */
+const ORIENTATION_SUPPORT: Record<string, string[]> = {
+  nekos: ["portrait"], // nekos.best 的 waifu / neko 全是竖版插画
+};
 
 const POOL_TTL = 10 * 60 * 1000;
 const UPSTREAM_TIMEOUT = 6000;
+const RANDOM_BUDGET = 9000;
 const RATE_LIMIT_PER_MIN = 30;
 
 interface WallpaperCredit {
@@ -45,6 +63,11 @@ interface WallpaperItem {
 interface PoolEntry {
   at: number;
   items: WallpaperItem[];
+}
+
+interface FetchOpts {
+  attempts?: number;
+  timeout?: number;
 }
 
 const pools = new Map<string, PoolEntry>();
@@ -72,6 +95,12 @@ function isAllowedUrl(value: string): boolean {
   }
 }
 
+function supportsOrientation(source: string, orientation: string): boolean {
+  if (orientation === "any") return true;
+  const list = ORIENTATION_SUPPORT[source];
+  return !list || list.includes(orientation);
+}
+
 function matchesOrientation(item: WallpaperItem, orientation: string): boolean {
   if (orientation === "any") return true;
   if (!item.width || !item.height) return true; // 不知道尺寸就不排除
@@ -97,12 +126,18 @@ function rateLimit(ip: string): { ok: boolean; retryAfter: number } {
   return { ok: false, retryAfter: Math.max(1, Math.ceil((hit.resetAt - now) / 1000)) };
 }
 
-async function fetchJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {
+async function fetchJson(
+  url: string,
+  headers: Record<string, string> = {},
+  opts: FetchOpts = {},
+): Promise<unknown> {
+  const attempts = opts.attempts ?? 2;
+  const timeout = opts.timeout ?? UPSTREAM_TIMEOUT;
   let lastError: Error = new Error("upstream_failed");
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT);
+    const timer = setTimeout(() => controller.abort(), timeout);
     try {
       const res = await fetch(url, {
         headers: {
@@ -140,7 +175,92 @@ async function getPool(key: string, loader: () => Promise<WallpaperItem[]>): Pro
   return items;
 }
 
-/* ── provider: nekos.best（全站 SFW） ── */
+/* ── provider: bing（必应每日壁纸） ── */
+async function loadBing(
+  _tag: string | undefined,
+  orientation: string,
+  opts: FetchOpts,
+): Promise<WallpaperItem[]> {
+  const data = (await fetchJson(
+    "https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=zh-CN",
+    {},
+    opts,
+  )) as { images?: Array<Record<string, unknown>> };
+
+  const suffix = orientation === "portrait" ? "_1080x1920.jpg" : "_1920x1080.jpg";
+  const width = orientation === "portrait" ? 1080 : 1920;
+  const height = orientation === "portrait" ? 1920 : 1080;
+
+  const items: WallpaperItem[] = [];
+  for (const row of data.images ?? []) {
+    const base = typeof row.urlbase === "string" ? row.urlbase : "";
+    if (!base.startsWith("/th?id=")) continue;
+
+    const url = `https://www.bing.com${base}${suffix}`;
+    if (!isAllowedUrl(url)) continue;
+
+    const title = typeof row.title === "string" ? row.title : "";
+    const copyright = typeof row.copyright === "string" ? row.copyright : "";
+    const author = [title, copyright].filter(Boolean).join(" — ") || "Bing 每日壁纸";
+
+    items.push({
+      url,
+      thumb: url,
+      id: typeof row.hsh === "string" ? row.hsh : base,
+      width,
+      height,
+      credit: {
+        author,
+        link: typeof row.copyrightlink === "string" ? row.copyrightlink : "https://www.bing.com",
+        license: "Bing 每日壁纸",
+      },
+    });
+  }
+  return items;
+}
+
+/* ── provider: picsum（Lorem Picsum，Unsplash 摄影图库） ── */
+async function loadPicsum(
+  _tag: string | undefined,
+  orientation: string,
+  opts: FetchOpts,
+): Promise<WallpaperItem[]> {
+  const page = 1 + Math.floor(Math.random() * 8);
+  const data = (await fetchJson(
+    `https://picsum.photos/v2/list?page=${page}&limit=30`,
+    {},
+    opts,
+  )) as Array<Record<string, unknown>>;
+
+  const portrait = orientation === "portrait";
+  const size = portrait ? "1080/1920" : "1920/1080";
+  const thumbSize = portrait ? "360/640" : "640/360";
+
+  const items: WallpaperItem[] = [];
+  for (const row of Array.isArray(data) ? data : []) {
+    const id = typeof row.id === "string" || typeof row.id === "number" ? String(row.id) : "";
+    if (!id) continue;
+
+    const url = `https://picsum.photos/id/${id}/${size}`;
+    if (!isAllowedUrl(url)) continue;
+
+    items.push({
+      url,
+      thumb: `https://picsum.photos/id/${id}/${thumbSize}`,
+      id,
+      width: portrait ? 1080 : 1920,
+      height: portrait ? 1920 : 1080,
+      credit: {
+        author: typeof row.author === "string" ? row.author : undefined,
+        link: typeof row.url === "string" ? row.url : undefined,
+        license: "Unsplash · Lorem Picsum",
+      },
+    });
+  }
+  return items;
+}
+
+/* ── provider: nekos.best（全站 SFW，只有竖图） ── */
 const NEKOS_CATEGORIES: Record<string, string> = {
   waifu: "waifu",
   anime: "waifu",
@@ -152,23 +272,37 @@ const NEKOS_CATEGORIES: Record<string, string> = {
   kitsune: "kitsune",
 };
 
-async function loadNekos(tag: string | undefined, orientation: string): Promise<WallpaperItem[]> {
+async function loadNekos(
+  tag: string | undefined,
+  orientation: string,
+  opts: FetchOpts,
+): Promise<WallpaperItem[]> {
   const category = NEKOS_CATEGORIES[(tag || "").toLowerCase()] ?? "waifu";
-  const data = (await fetchJson(`https://nekos.best/api/v2/${category}?amount=12`)) as {
-    results?: Array<Record<string, unknown>>;
-  };
+  const data = (await fetchJson(
+    `https://nekos.best/api/v2/${category}?amount=20`,
+    {},
+    opts,
+  )) as { results?: Array<Record<string, unknown>> };
 
   const items: WallpaperItem[] = [];
   for (const row of data.results ?? []) {
     const url = typeof row.url === "string" ? row.url : "";
     if (!isAllowedUrl(url)) continue;
     const dims = row.dimensions as { width?: number; height?: number } | undefined;
+    const width = typeof dims?.width === "number" ? dims.width : undefined;
+    const height = typeof dims?.height === "number" ? dims.height : undefined;
+    // nekos 是 2–5MB 的 PNG，太大下载太慢（经代理要 5–10 秒）。
+    // 只留「够做壁纸但不算大」的那批：面积 0.8–2.4 MP。
+    if (width && height) {
+      const area = width * height;
+      if (area < 800_000 || area > 2_400_000) continue;
+    }
     items.push({
       url,
       thumb: url,
       id: url.split("/").pop(),
-      width: typeof dims?.width === "number" ? dims.width : undefined,
-      height: typeof dims?.height === "number" ? dims.height : undefined,
+      width,
+      height,
       credit: {
         author: typeof row.artist_name === "string" ? row.artist_name : undefined,
         link:
@@ -182,12 +316,17 @@ async function loadNekos(tag: string | undefined, orientation: string): Promise<
     });
   }
 
-  const matched = items.filter((item) => matchesOrientation(item, orientation));
-  return matched.length ? matched : items;
+  // 严格按方向过滤：要横屏却没有横屏图 → 返回空数组，由上层报 no_orientation_match
+  if (orientation === "any") return items;
+  return items.filter((item) => matchesOrientation(item, orientation));
 }
 
 /* ── provider: wallhaven（purity=100 写死 + 出口复核 sfw） ── */
-async function loadWallhaven(tag: string | undefined, orientation: string): Promise<WallpaperItem[]> {
+async function loadWallhaven(
+  tag: string | undefined,
+  orientation: string,
+  opts: FetchOpts,
+): Promise<WallpaperItem[]> {
   const params = new URLSearchParams({
     categories: "110",
     purity: "100",
@@ -201,7 +340,11 @@ async function loadWallhaven(tag: string | undefined, orientation: string): Prom
   const apiKey = env("WALLHAVEN_API_KEY");
   if (apiKey) params.set("apikey", apiKey);
 
-  const data = (await fetchJson(`https://wallhaven.cc/api/v1/search?${params.toString()}`)) as {
+  const data = (await fetchJson(
+    `https://wallhaven.cc/api/v1/search?${params.toString()}`,
+    {},
+    { attempts: 1, timeout: 5000, ...opts },
+  )) as {
     data?: Array<Record<string, unknown>>;
   };
 
@@ -236,12 +379,18 @@ async function loadWallhaven(tag: string | undefined, orientation: string): Prom
 /* ── provider: waifu.pics（只允许 /sfw/ 路径） ── */
 const WAIFU_CATEGORIES = new Set(["waifu", "neko", "shinobu", "landscape"]);
 
-async function loadWaifu(tag: string | undefined): Promise<WallpaperItem[]> {
+async function loadWaifu(
+  tag: string | undefined,
+  _orientation: string,
+  opts: FetchOpts,
+): Promise<WallpaperItem[]> {
   const lower = (tag || "").toLowerCase();
   const category = WAIFU_CATEGORIES.has(lower) ? lower : "waifu";
 
   const results = await Promise.allSettled(
-    [0, 1, 2, 3].map(() => fetchJson(`https://api.waifu.pics/sfw/${category}`) as Promise<{ url?: string }>),
+    [0, 1, 2, 3].map(
+      () => fetchJson(`https://api.waifu.pics/sfw/${category}`, {}, opts) as Promise<{ url?: string }>,
+    ),
   );
 
   const items: WallpaperItem[] = [];
@@ -261,7 +410,11 @@ async function loadWaifu(tag: string | undefined): Promise<WallpaperItem[]> {
 }
 
 /* ── provider: unsplash（需要 UNSPLASH_ACCESS_KEY） ── */
-async function loadUnsplash(tag: string | undefined, orientation: string): Promise<WallpaperItem[]> {
+async function loadUnsplash(
+  tag: string | undefined,
+  orientation: string,
+  opts: FetchOpts,
+): Promise<WallpaperItem[]> {
   const key = env("UNSPLASH_ACCESS_KEY");
   if (!key) throw new Error("unsplash_key_missing");
 
@@ -272,9 +425,11 @@ async function loadUnsplash(tag: string | undefined, orientation: string): Promi
   });
   if (orientation === "landscape" || orientation === "portrait") params.set("orientation", orientation);
 
-  const data = (await fetchJson(`https://api.unsplash.com/search/photos?${params.toString()}`, {
-    authorization: `Client-ID ${key}`,
-  })) as { results?: Array<Record<string, unknown>> };
+  const data = (await fetchJson(
+    `https://api.unsplash.com/search/photos?${params.toString()}`,
+    { authorization: `Client-ID ${key}` },
+    opts,
+  )) as { results?: Array<Record<string, unknown>> };
 
   const items: WallpaperItem[] = [];
   for (const row of data.results ?? []) {
@@ -308,18 +463,76 @@ async function loadUnsplash(tag: string | undefined, orientation: string): Promi
   return items;
 }
 
-function loadPool(source: string, tag: string | undefined, orientation: string): Promise<WallpaperItem[]> {
+function loadPool(
+  source: string,
+  tag: string | undefined,
+  orientation: string,
+  opts: FetchOpts,
+): Promise<WallpaperItem[]> {
   switch (source) {
+    case "bing":
+      return loadBing(tag, orientation, opts);
+    case "picsum":
+      return loadPicsum(tag, orientation, opts);
     case "nekos":
-      return loadNekos(tag, orientation);
+      return loadNekos(tag, orientation, opts);
     case "waifu":
-      return loadWaifu(tag);
+      return loadWaifu(tag, orientation, opts);
     case "unsplash":
-      return loadUnsplash(tag, orientation);
+      return loadUnsplash(tag, orientation, opts);
     case "wallhaven":
     default:
-      return loadWallhaven(tag, orientation);
+      return loadWallhaven(tag, orientation, opts);
   }
+}
+
+/** random 的候选集：只留能出当前方向的源，Unsplash 还要有 key */
+function randomCandidates(orientation: string): string[] {
+  const all = ["bing", "picsum", "wallhaven", "nekos"];
+  if (env("UNSPLASH_ACCESS_KEY")) all.push("unsplash");
+  return all.filter((source) => supportsOrientation(source, orientation));
+}
+
+function shuffle<T>(list: T[]): T[] {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/** 取某个源的一批候选 → 出口复核（域名白名单 + purity）→ 随机挑一张 */
+async function pickFromSource(
+  source: string,
+  tag: string | undefined,
+  orientation: string,
+  opts: FetchOpts,
+): Promise<WallpaperItem> {
+  const items = await getPool(`${source}:${tag || ""}:${orientation}`, () =>
+    loadPool(source, tag, orientation, opts),
+  );
+  const usable = items.filter((item) => isAllowedUrl(item.url) && (!item.purity || item.purity === "sfw"));
+  if (!usable.length) throw new Error("no_orientation_match");
+  return usable[Math.floor(Math.random() * usable.length)];
+}
+
+function okResponse(source: string, provider: string, pick: WallpaperItem): Response {
+  return json(
+    {
+      ok: true,
+      source,
+      provider,
+      url: pick.url,
+      thumb: pick.thumb || pick.url,
+      id: pick.id,
+      credit: pick.credit,
+      color: pick.color,
+      expires: Math.floor(Date.now() / 1000) + 600,
+    },
+    // 每次都要能「换一张」，所以响应不进 CDN 缓存；上游结果由函数内候选池缓存 10 分钟
+    { headers: { "cache-control": "no-store" } },
+  );
 }
 
 async function handleWallpaper(req: Request): Promise<Response> {
@@ -328,6 +541,50 @@ async function handleWallpaper(req: Request): Promise<Response> {
   }
 
   const url = new URL(req.url);
+
+  // ── 图片代理模式：GET /api/wallpaper?img=<url>
+  // 浏览器直连图片失败时（被墙 / 防盗链 / WebView 拦截），前端退到同源代理。
+  // 只允许白名单域名，防止变成开放代理。
+  const imgParam = url.searchParams.get("img");
+  if (imgParam) {
+    if (!isAllowedUrl(imgParam)) {
+      return json({ ok: false, error: "img_host_not_allowed" }, { status: 400 });
+    }
+    try {
+      // 注意：nekos.best 图片对浏览器 UA 返回 403（面向 Cloudflare 的机器人规则），
+      // 所以代理这里固定用一个非浏览器 UA，别改成 Mozilla/...
+      const upstream = await fetch(imgParam, {
+        headers: { accept: "image/*", "user-agent": "liquid-glass-blog/0.2" },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!upstream.ok) throw new Error(`http_${upstream.status}`);
+      const type = upstream.headers.get("content-type") || "application/octet-stream";
+      if (!type.startsWith("image/")) throw new Error("not_image");
+      return new Response(upstream.body, {
+        status: 200,
+        headers: {
+          "content-type": type,
+          "cache-control": "public, s-maxage=86400, stale-while-revalidate=604800",
+          "access-control-allow-origin": "*",
+        },
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "img_proxy_failed";
+      const safe = /^[a-z0-9_]+$/.test(message) ? message : "img_proxy_failed";
+      return json({ ok: false, error: safe }, { status: 502 });
+    }
+  }
+
+  // ── 元信息模式：GET /api/wallpaper?meta=1
+  // 告诉前端「这台服务器上哪些源现在真的能用」（如 unsplash 没配 key 就不列出来）
+  if (url.searchParams.get("meta")) {
+    const available = ["local", "bing", "picsum", "nekos", "wallhaven"];
+    if (env("UNSPLASH_ACCESS_KEY")) available.push("unsplash");
+    return json(
+      { ok: true, sources: available },
+      { headers: { "cache-control": "public, s-maxage=300" } },
+    );
+  }
 
   // SFW 硬规则 1：入口拒绝非 1 的 sfw
   const sfw = url.searchParams.get("sfw");
@@ -344,42 +601,35 @@ async function handleWallpaper(req: Request): Promise<Response> {
     );
   }
 
-  let source = (url.searchParams.get("source") || "wallhaven").toLowerCase();
-  if (source === "random") {
-    const candidates = ["wallhaven", "nekos", "waifu"];
-    if (env("UNSPLASH_ACCESS_KEY")) candidates.push("unsplash");
-    source = candidates[Math.floor(Math.random() * candidates.length)];
-  }
-  if (!ALLOWED_SOURCES.has(source)) source = "wallhaven";
+  const rawSource = (url.searchParams.get("source") || "wallhaven").toLowerCase();
+  const isRandom = rawSource === "random";
+  const source = isRandom ? "random" : ALLOWED_SOURCES.has(rawSource) ? rawSource : "wallhaven";
 
   const tag = (url.searchParams.get("tag") || "").trim().slice(0, 40) || undefined;
   const orientationRaw = url.searchParams.get("orientation") || "landscape";
   const orientation = ORIENTATIONS.has(orientationRaw) ? orientationRaw : "landscape";
-  const cacheKey = `${source}:${tag || ""}:${orientation}`;
 
   try {
-    const items = await getPool(cacheKey, () => loadPool(source, tag, orientation));
-    // SFW 硬规则 2/3：出口再复核 purity 与域名白名单
-    const usable = items.filter(
-      (item) => isAllowedUrl(item.url) && (!item.purity || item.purity === "sfw"),
-    );
-    if (!usable.length) throw new Error("no_candidates");
+    if (isRandom) {
+      const candidates = shuffle(randomCandidates(orientation));
+      if (!candidates.length) throw new Error("no_candidates");
 
-    const pick = usable[Math.floor(Math.random() * usable.length)];
-    return json(
-      {
-        ok: true,
-        source,
-        provider: source,
-        url: pick.url,
-        thumb: pick.thumb || pick.url,
-        id: pick.id,
-        credit: pick.credit,
-        color: pick.color,
-        expires: Math.floor(Date.now() / 1000) + 600,
-      },
-      { headers: { "cache-control": "public, s-maxage=600, stale-while-revalidate=86400" } },
-    );
+      const started = Date.now();
+      let lastError = "upstream_failed";
+      for (const candidate of candidates) {
+        if (Date.now() - started > RANDOM_BUDGET) break;
+        try {
+          const pick = await pickFromSource(candidate, tag, orientation, { attempts: 1, timeout: 4000 });
+          return okResponse("random", candidate, pick);
+        } catch (err) {
+          lastError = err instanceof Error ? err.message : "upstream_failed";
+        }
+      }
+      throw new Error(lastError);
+    }
+
+    const pick = await pickFromSource(source, tag, orientation, {});
+    return okResponse(source, source, pick);
   } catch (err) {
     const message = err instanceof Error ? err.message : "upstream_failed";
     const safe = /^[a-z0-9_]+$/.test(message) ? message : "upstream_failed";

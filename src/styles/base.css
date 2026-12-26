@@ -5,11 +5,17 @@ html {
   color-scheme: dark;
   height: 100%;
   -webkit-text-size-adjust: 100%;
+  /* 关键：关掉浏览器的「下拉回弹 / 越界拉伸」。
+     否则在 Android Chrome / Edge 里，拉到页面最顶上会把整页（包括 fixed 的壁纸层）一起拉伸，
+     壁纸跟着变形。设成 none 后越界时不回弹，壁纸永远保持原样。 */
+  overscroll-behavior-y: none;
+  background: var(--wallpaper-base);
 }
 
 body {
   margin: 0;
   min-height: 100%;
+  overscroll-behavior-y: none;
   background: var(--wallpaper-base);
   color: var(--text-1);
   font-family: var(--font-sans);

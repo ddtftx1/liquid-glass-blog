@@ -3,17 +3,20 @@ import { localAdapter } from "./local";
 import { createRemoteAdapter } from "./remote";
 import { preload } from "./preload";
 import type { Wallpaper, WallpaperAdapter, WallpaperCredit } from "./types";
+import type { WallpaperOrientation } from "../../data/site";
 
 const STORE_KEY = "wp";
 const SHOWN_KEY = "wp:shown";
 const LAST_ID_KEY = "wp:last-id";
 
+export type { WallpaperOrientation };
+
 export interface WallpaperState {
-  /** 用户选择的源（偏好；失败回退时也保留，下次还会先试它） */
-  source: string;
-  /** 实际出图的 adapter 名（可能是兜底源） */
+  /** 用户勾选的源（可多选；点「换一张」在这些源里随机挑） */
+  sources: string[];
+  /** 实际出图的源（兜底时是 local） */
   provider?: string;
-  tag?: string;
+  orientation: WallpaperOrientation;
   url: string;
   thumb?: string;
   id?: string;
@@ -22,15 +25,16 @@ export interface WallpaperState {
 }
 
 export interface ApplyWallpaperOptions {
-  source?: string;
-  tag?: string;
-  /** true = 强制换一张（「换一张」/ 换源时用） */
+  sources?: string[];
+  orientation?: WallpaperOrientation;
+  /** true = 强制换一张（「换一张」/ 换源 / 换方向时用） */
   refresh?: boolean;
 }
 
 type Listener = (state: WallpaperState) => void;
 const listeners = new Set<Listener>();
 let current: WallpaperState | null = null;
+let generation = 0;
 
 export function onWallpaperChange(fn: Listener): () => void {
   listeners.add(fn);
@@ -62,23 +66,50 @@ function makeAdapter(id: string): WallpaperAdapter {
   return id === "local" ? localAdapter : createRemoteAdapter(id);
 }
 
+function normalizeOrientation(value: unknown): WallpaperOrientation {
+  return value === "portrait" || value === "any" ? value : "landscape";
+}
+
+function compatible(id: string, orientation: WallpaperOrientation): boolean {
+  if (id === "local") return true;
+  const allowed = sourceConf(id)?.orientations;
+  if (!allowed || orientation === "any") return true;
+  return allowed.includes(orientation);
+}
+
+/** 只保留站点里存在、且能出该方向的源；空列表退回默认 */
+function normalizeSources(input: unknown, orientation: WallpaperOrientation): string[] {
+  const list = Array.isArray(input) ? input.filter((x): x is string => typeof x === "string") : [];
+  const known = list.filter((id) => id === "local" || Boolean(sourceConf(id)));
+  const usable = known.filter((id) => compatible(id, orientation));
+  if (usable.length) return usable;
+  const fallback = site.wallpaper.defaultSources.filter((id) => compatible(id, orientation));
+  return fallback.length ? fallback : ["local"];
+}
+
 function readState(): WallpaperState | null {
   try {
     const raw = localStorage.getItem(STORE_KEY);
     if (!raw) return null;
-    const data = JSON.parse(raw) as Partial<WallpaperState>;
-    if (!data || typeof data.source !== "string" || typeof data.url !== "string") return null;
-    return data as WallpaperState;
+    const data = JSON.parse(raw) as Record<string, unknown>;
+    if (!data || typeof data.url !== "string") return null;
+
+    // 旧版本存的是 { source: "nekos" }，迁移成 sources: ["nekos"]
+    const orientation = normalizeOrientation(data.orientation);
+    const sources = Array.isArray(data.sources)
+      ? data.sources
+      : typeof data.source === "string"
+        ? [data.source]
+        : site.wallpaper.defaultSources;
+
+    return {
+      ...(data as unknown as WallpaperState),
+      sources: normalizeSources(sources, orientation),
+      orientation,
+    };
   } catch {
     return null;
   }
-}
-
-function readPref(): { source: string; tag?: string } | null {
-  const saved = readState();
-  if (!saved) return null;
-  if (!sourceConf(saved.source)) return null;
-  return { source: saved.source, tag: saved.tag };
 }
 
 function persist(state: WallpaperState): void {
@@ -124,21 +155,39 @@ function show(state: WallpaperState, instant: boolean): void {
   });
 }
 
-/** 同源内尽量不重复上一张（最多再要一次） */
-async function loadDistinct(adapter: WallpaperAdapter, tag?: string): Promise<Wallpaper> {
-  const last = (() => {
-    try {
-      return sessionStorage.getItem(LAST_ID_KEY);
-    } catch {
-      return null;
-    }
-  })();
+function lastId(): string | null {
+  try {
+    return sessionStorage.getItem(LAST_ID_KEY);
+  } catch {
+    return null;
+  }
+}
 
-  let wp = await adapter.load({ tag, orientation: "landscape" });
+/** 预加载；直连失败（被墙 / 防盗链 / WebView 拦截）就退到同源图片代理 */
+async function preloadOrProxy(url: string): Promise<string> {
+  try {
+    await preload(url, 6000);
+    return url;
+  } catch {
+    // 走代理：nekos 的单张 PNG 有 2.5–3.7MB，本机网络 5–10 秒，超时给足
+    const proxied = `${site.wallpaper.endpoint}?img=${encodeURIComponent(url)}`;
+    await preload(proxied, 30000);
+    return proxied;
+  }
+}
+
+/** 尽量不重复上一张（最多再要一次） */
+async function loadDistinct(
+  adapter: WallpaperAdapter,
+  orientation: WallpaperOrientation,
+  tag?: string,
+): Promise<Wallpaper> {
+  const last = lastId();
+  let wp = await adapter.load({ tag, orientation });
   if (!last || (wp.id || wp.url) !== last) return wp;
 
   try {
-    const again = await adapter.load({ tag, orientation: "landscape" });
+    const again = await adapter.load({ tag, orientation });
     if ((again.id || again.url) !== last) wp = again;
   } catch {
     /* 第二次失败就用第一张 */
@@ -146,29 +195,78 @@ async function loadDistinct(adapter: WallpaperAdapter, tag?: string): Promise<Wa
   return wp;
 }
 
+interface Candidate {
+  state: WallpaperState;
+  provider: string;
+}
+
+/** 一个源：取图 → 预加载（失败走代理）→ 返回候选 */
+async function attemptSource(id: string, orientation: WallpaperOrientation): Promise<Candidate> {
+  const adapter = makeAdapter(id);
+  const wp = await loadDistinct(adapter, orientation, sourceConf(id)?.tag);
+  const url = await preloadOrProxy(wp.url);
+  return {
+    provider: wp.source || id,
+    state: {
+      sources: [],
+      provider: wp.source || id,
+      orientation,
+      url,
+      thumb: wp.thumb,
+      id: wp.id,
+      credit: wp.credit,
+      color: wp.color,
+    },
+  };
+}
+
+function shuffle<T>(list: T[]): T[] {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * 多源选择：**先随机洗牌，再按顺序试**。
+ * 不用「谁快谁赢」的并行竞速 —— 那样必应 / 摄影永远赢，二次元根本没机会。
+ * 随机顺序保证每个勾选的源被选中的概率一样；某个源挂了就顺延到下一个。
+ */
+async function pickSources(
+  sources: string[],
+  orientation: WallpaperOrientation,
+): Promise<Candidate | null> {
+  for (const id of shuffle(sources)) {
+    try {
+      return await attemptSource(id, orientation);
+    } catch (err) {
+      console.warn("[wallpaper] 源失败：", id, err);
+    }
+  }
+  return null;
+}
+
 /**
  * 应用壁纸：
  * 1) 非刷新时优先复用 localStorage 里的上一张（跨页不重新取图）；
- * 2) 否则按「首选源 → nekos 远程兜底 → 本地兜底」依次尝试；
- * 3) 每张图先 preload 再淡入，失败自动换下一个源。
+ * 2) 刷新时把勾选的源随机排序后依次试，谁先成谁上；
+ * 3) 全失败 → 本地默认图兜底。
  */
 export async function applyWallpaper(opts: ApplyWallpaperOptions = {}): Promise<WallpaperState | null> {
-  const conf = opts.source ? sourceConf(opts.source) : undefined;
-  const pref = opts.source
-    ? { source: opts.source, tag: opts.tag ?? conf?.tag }
-    : readPref() ?? { source: site.wallpaper.defaultSource, tag: sourceConf(site.wallpaper.defaultSource)?.tag };
-  const want = { source: pref.source, tag: pref.tag ?? sourceConf(pref.source)?.tag };
+  const saved = readState();
+  const orientation = opts.orientation ?? saved?.orientation ?? site.wallpaper.defaultOrientation;
+  const sources = normalizeSources(opts.sources ?? saved?.sources, orientation);
+  const token = ++generation;
 
-  if (!opts.refresh) {
-    const saved = readState();
-    if (saved && saved.source === want.source && saved.url) {
+  if (!opts.refresh && saved) {
+    const sameSet = saved.sources.join(",") === sources.join(",");
+    if (sameSet && saved.orientation === orientation && saved.url) {
       try {
         await preload(saved.url, 3500);
-        const state: WallpaperState = {
-          ...saved,
-          tag: want.tag,
-          provider: saved.provider || saved.source,
-        };
+        if (token !== generation) return current;
+        const state: WallpaperState = { ...saved, sources, orientation, provider: saved.provider || saved.sources[0] };
         show(state, sessionStorage.getItem(SHOWN_KEY) === state.url);
         persist(state);
         emit(state);
@@ -179,49 +277,78 @@ export async function applyWallpaper(opts: ApplyWallpaperOptions = {}): Promise<
     }
   }
 
-  const chain: string[] = [want.source];
-  if (!chain.includes("nekos")) chain.push("nekos");
-  if (!chain.includes("local")) chain.push("local");
+  // 勾了「本地」又勾了远程源时：远程源优先（本地是兜底，不能让它每次都秒赢）
+  const remote = sources.filter((id) => id !== "local");
+  let result = remote.length ? await pickSources(remote, orientation) : null;
 
-  for (const sourceId of chain) {
-    const adapter = makeAdapter(sourceId);
-    const tag = sourceId === want.source ? want.tag : sourceConf(sourceId)?.tag;
+  // 勾选的源全挂了：退回本地图（并且把本地也标成当前源，方便下次直接用）
+  if (!result) {
     try {
-      const wp = await loadDistinct(adapter, tag);
-      await preload(wp.url, 8000);
-      const state: WallpaperState = {
-        source: want.source,
-        provider: wp.source,
-        tag: want.tag,
-        url: wp.url,
-        thumb: wp.thumb,
-        id: wp.id,
-        credit: wp.credit,
-        color: wp.color,
+      const wp = await localAdapter.load({ orientation });
+      result = {
+        provider: "local",
+        state: {
+          sources: [],
+          provider: "local",
+          orientation,
+          url: wp.url,
+          id: wp.id,
+          credit: wp.credit,
+        },
       };
-      show(state, sessionStorage.getItem(SHOWN_KEY) === state.url);
-      persist(state);
-      emit(state);
-      return state;
-    } catch (err) {
-      console.warn("[wallpaper] 源失败：", sourceId, err);
+    } catch {
+      return current;
     }
   }
-  return null;
+
+  if (token !== generation) return current; // 有更新的请求先落地了，丢弃这次结果
+
+  const state: WallpaperState = { ...result.state, sources };
+  show(state, sessionStorage.getItem(SHOWN_KEY) === state.url);
+  persist(state);
+  emit(state);
+  return state;
 }
 
-export async function setWallpaperSource(id: string): Promise<WallpaperState | null> {
-  const conf = sourceConf(id);
-  if (!conf) return null;
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify({ source: id, tag: conf.tag }));
-  } catch {
-    /* ignore */
-  }
-  return applyWallpaper({ source: id, tag: conf.tag, refresh: true });
+export async function setWallpaperSources(sources: string[]): Promise<WallpaperState | null> {
+  const saved = readState();
+  return applyWallpaper({
+    sources,
+    orientation: saved?.orientation,
+    refresh: true,
+  });
+}
+
+export async function setWallpaperOrientation(
+  orientation: WallpaperOrientation,
+): Promise<WallpaperState | null> {
+  return applyWallpaper({ orientation: normalizeOrientation(orientation), refresh: true });
 }
 
 export async function refreshWallpaper(): Promise<WallpaperState | null> {
-  const pref = readPref() ?? { source: site.wallpaper.defaultSource };
-  return applyWallpaper({ source: pref.source, tag: pref.tag, refresh: true });
+  const saved = readState();
+  return applyWallpaper({
+    sources: saved?.sources,
+    orientation: saved?.orientation,
+    refresh: true,
+  });
+}
+
+/** 把不可用的源从当前勾选里剔除（如服务端没配 unsplash key），不重新取图 */
+export function dropUnavailableSources(ids: string[]): void {
+  const saved = readState();
+  if (!saved) return;
+  const drop = new Set(ids);
+  const next = saved.sources.filter((id) => !drop.has(id));
+  if (next.length === saved.sources.length) return;
+  const state: WallpaperState = { ...saved, sources: normalizeSources(next, saved.orientation) };
+  persist(state);
+  if (current) emit(state);
+}
+
+/** 给 UI 用：当前方向下所有可用的远程源（「全选 · 完全随机」用，不含本地与需要 key 的源） */
+export function allSourceIds(orientation: WallpaperOrientation): string[] {
+  return site.wallpaper.sources
+    .filter((s) => s.id !== "local" && !s.needsKey && compatible(s.id, orientation))
+    .map((s) => s.id);
 }

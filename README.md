@@ -12,7 +12,7 @@
 - **文章**：`content/posts/*.md`（front-matter + Markdown），构建期渲染为 `src/generated/posts.json`，运行时零 markdown 依赖
 - **评论区**：自托管 Artalk 2.11 客户端（`public/vendor/artalk/`，不依赖 CDN），`IntersectionObserver` 懒加载，`pageKey` 用相对路径（换域名不丢评论）
 - **Artalk 自定义样式**：`src/styles/artalk-override.css` 覆盖全部 `--at-color-*` 变量、评论卡片无 blur、焦糖棕徽章/置顶胶囊/按钮
-- **壁纸**：前端 `local` + `remote` 两个 adapter；后端 `api/wallpaper.ts` 支持 `wallhaven | nekos | waifu | unsplash | random`，统一超时/缓存/SFW 过滤
+- **壁纸**：**多选提供商**（本地 / 必应每日 / 摄影随机 / 二次元 / Wallhaven / Unsplash）+ **横屏 · 竖屏 · 任意**方向开关，勾选多个时每次随机挑一个；后端 `api/wallpaper.ts` 统一超时/缓存/SFW 过滤，浏览器直连不了图时自动走同源图片代理
 - **Anti-PPT**：正文阅读宽 680–720px，行高 1.75，唯一彩色 `#C8A27A`，不用蓝紫渐变、不用 emoji、不做三列卡片
 
 ## 快速开始
@@ -73,26 +73,31 @@ tags: [读书, 书房]
 ├─ src/
 │  ├─ main.ts / post.ts / about.ts       三个页面入口脚本
 │  ├─ data/site.ts                       站点名、评论地址、壁纸源清单
-│  ├─ lib/wallpaper/{index,local,remote,preload,types}.ts
-│  ├─ lib/{comments,shell,posts,dom,wallpaper-ui}.ts
+│  ├─ lib/wallpaper/{index,local,remote,preload,meta,types}.ts
+│  ├─ lib/{comments,shell,posts,dom,overscroll,wallpaper-ui}.ts
 │  └─ styles/{tokens,base,wallpaper,glass,layout,post,artalk-override}.css
 ├─ artalk/{.env.example,docker-compose.yml}
 ├─ docs/                                 设计规格（01~07）
 └─ vercel.json
 ```
 
-## 壁纸：本地 + 可切换远程源
+## 壁纸：多选提供商 + 横竖屏
 
-- 默认源在 `src/data/site.ts` 的 `wallpaper.sources`：`local`（本地默认图）与 `nekos`（二次元）；`api/wallpaper.ts` 里已经写好 `wallhaven` / `waifu` / `unsplash`，要用哪个往 `sources` 加一行即可
-- 换源/换一张：导航胶囊的「换」或 dock 的「图」→ 弹层里选源 / 点「换一张」；选择写入 `localStorage.wp`，下次进站沿用
-- 失败链：首选源 → `nekos` → 本地图，每一级都先 `preload` 再淡入；跨页复用同一张图不重复淡入
-- 接口契约：`GET /api/wallpaper?source=nekos&sfw=1&orientation=landscape&tag=waifu`
-  - 成功：`{ ok: true, source, provider, url, thumb, id, credit, color, expires }`
-  - 失败：`{ ok: false, error, fallback: "/wallpapers/default-01.svg" }`（HTTP 200，前端自动落本地图）
-  - 入口拒绝 `sfw!=1`（400）；Wallhaven 写死 `purity=100` 并在出口复核 `purity === "sfw"`；返回 URL 必须命中图片域名白名单
-  - 响应头 `Cache-Control: public, s-maxage=600, stale-while-revalidate=86400`，函数内按「源:tag:方向」缓存候选池 10 分钟，每实例 30 次/分钟限流
+- 源清单在 `src/data/site.ts` 的 `wallpaper.sources`：`local` 本地默认图、`bing` 必应每日、`picsum` 摄影随机（Lorem Picsum）、`nekos` 二次元（nekos.best，**只有竖图**）、`wallhaven`（SFW）、`unsplash`（需服务端配 `UNSPLASH_ACCESS_KEY`）
+- 弹层里可以**多选**源（也可以点「全选 · 完全随机」），点「换一张」时在勾选的源里随机排序后依次试，谁先成谁上 → 每个勾选的源机会均等
+- 方向：**横屏 / 竖屏 / 任意**。只有竖图的源在横屏下会标灰划掉；勾它会把方向自动切到竖屏
+- 选择写入 `localStorage.wp`（`{ sources: [...], orientation, url, ... }`），下次进站沿用；跨页复用同一张图不重复淡入
+- 失败链：勾选的源全挂 → 本地默认图兜底；浏览器直连图片失败（被墙/防盗链/WebView 拦截）→ 自动退到同源图片代理 `/api/wallpaper?img=<url>`
+- 接口契约：
+  - `GET /api/wallpaper?source=bing&sfw=1&orientation=landscape`（`source` = `bing | picsum | nekos | waifu | wallhaven | unsplash | random`，`orientation` = `landscape | portrait | any`）
+  - `GET /api/wallpaper?meta=1` → `{ ok: true, sources: [...] }`（告诉前端这台服务器上哪些源真能用，如没配 key 的 unsplash）
+  - `GET /api/wallpaper?img=<url>` → 图片代理（只允许白名单域名）
+  - 成功：`{ ok: true, source, provider, url, thumb, id, credit, color, expires }`；失败：`{ ok: false, error, fallback: "/wallpapers/default-01.svg" }`（HTTP 200，前端自动落本地图）
+  - 入口拒绝 `sfw!=1`（400）；Wallhaven 写死 `purity=100` 并在出口复核 `purity === "sfw"`；返回 URL 必须命中图片域名白名单；函数内按「源:tag:方向」缓存候选池 10 分钟，每实例 30 次/分钟限流
 
 > 本地默认壁纸用 SVG（`public/wallpapers/default-01~03.svg`），体积小、离线必可用；想换成 webp 只需改 `src/data/site.ts` 里的 `local` 列表。版权说明见 `public/wallpapers/manifest.json`。
+>
+> **已实测的坑**：nekos.best 的图片对浏览器 UA（`Mozilla/...`）返回 403，对非浏览器 UA 正常 —— 所以图片代理里固定用非浏览器 UA；nekos 单张 PNG 有 2–4MB，服务端已筛掉 >2.4MP 的大图。
 
 ## 评论区（Artalk）
 
