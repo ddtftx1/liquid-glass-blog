@@ -129,7 +129,7 @@ npm run fonts    → node scripts/build-fonts.mjs（pyftsubset 裁中文子集 �
    }
    ```
 4. 生成时校验：`slug` 唯一、`date` 为 `YYYY-MM-DD`、`draft: true` 不进列表。
-5. 顺手写 `public/feed.xml`（RSS 2.0，只放摘要）、`public/sitemap.xml`、`public/robots.txt`；绝对地址取 `SITE_URL`（默认 `https://liquid-glass-blog.vercel.app`）。
+5. 顺手写 `public/feed.xml`（RSS 2.0，只放摘要）、`public/sitemap.xml`、`public/robots.txt`；绝对地址取 `SITE_URL`（默认 `https://mydesktop2026.dpdns.org`）。
 
 ## 4. 运行时边界（谁能访问什么）
 

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://liquid-glass-blog.vercel.app/sitemap.xml
+Sitemap: https://mydesktop2026.dpdns.org/sitemap.xml

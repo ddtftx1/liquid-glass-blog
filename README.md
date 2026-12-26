@@ -110,7 +110,7 @@ tags: [读书, 书房]
 - **自托管字体**：`src/styles/fonts.css` 用 `@font-face` 引 `public/fonts/noto-serif-sc-subset.woff2`（标题）与 `noto-sans-sc-subset.woff2`（正文），四个页面入口脚本都先 import 它
 - 子集字符集 = GB2312 一级常用字（3755）∪ 站内实际出现的字 ∪ ASCII ∪ 常用标点；单文件预算 1.2 MB
 - 新文章里出现子集外的生僻字 → 浏览器按 `--font-serif/--font-sans` 字体栈回退系统字体；想把新字补进子集就 `npm run fonts`（要 `python3` + `fonttools`，字体源默认取系统 Noto CJK，可用 `FONT_SERIF_SRC` / `FONT_SANS_SRC` 覆盖）
-- **feed.xml / sitemap.xml / robots.txt**：`npm run build`（或 `npm run content`）时由 `scripts/build-content.mjs` 写入 `public/`；RSS 只输出摘要；绝对地址取 `SITE_URL`（环境变量或本地 `.env`，默认 `https://liquid-glass-blog.vercel.app`）
+- **feed.xml / sitemap.xml / robots.txt**：`npm run build`（或 `npm run content`）时由 `scripts/build-content.mjs` 写入 `public/`；RSS 只输出摘要；绝对地址取 `SITE_URL`（环境变量或本地 `.env`，默认 `https://mydesktop2026.dpdns.org`）
 - **404**：`404.html` 独立入口（`vite.config.ts` 多页面 input 里的 `notfound`），不存在的路径由它兜底
 - **页脚**：所有页面统一有「拾笺 · 一个人的书房 / 订阅 · 换壁纸」；顶栏原来的「换」按钮已移除，dock 换成文字版「壁纸」（移动端隐藏 dock，靠页脚入口换壁纸）
 
@@ -138,7 +138,7 @@ Railway：部署镜像 `artalk/artalk-go:2.11.0`，环境变量照 `artalk/.env.
 
 ## 部署
 
-1. **前端 → Vercel**：导入本仓库，Build Command `npm run build`、Output `dist`（`vercel.json` 已配）。在 Vercel 环境变量里填 `.env.example` 的前端项（`VITE_*`）与可选的 `UNSPLASH_ACCESS_KEY` / `WALLHAVEN_API_KEY`（服务端专用，不暴露给浏览器）；再配一个 `SITE_URL=https://blog.<域名>` 让 feed/sitemap/robots 里的绝对链接用正式域名（不配则默认 `https://liquid-glass-blog.vercel.app`）
+1. **前端 → Vercel**：导入本仓库，Build Command `npm run build`、Output `dist`（`vercel.json` 已配）。在 Vercel 环境变量里填 `.env.example` 的前端项（`VITE_*`）与可选的 `UNSPLASH_ACCESS_KEY` / `WALLHAVEN_API_KEY`（服务端专用，不暴露给浏览器）；再配一个 `SITE_URL=https://blog.<域名>` 让 feed/sitemap/robots 里的绝对链接用正式域名（不配则默认 `https://mydesktop2026.dpdns.org`）
 2. **评论 → Railway / VPS**：按上文起 Artalk，绑 `comments.<域名>`
 3. **DNS**：`blog.<域名>` → Vercel；`comments.<域名>` → Artalk 服务
 4. **Artalk 数据备份**：备份 Volume 里的 `/data/artalk.db`（SQLite 用 `.backup` 或停容器后复制），别只靠容器层

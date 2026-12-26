@@ -20,7 +20,7 @@ try {
 }
 
 // 站点地址：RSS / sitemap 里的绝对链接要用。部署时在 Vercel 环境变量里配 SITE_URL。
-const siteUrl = (process.env.SITE_URL || "https://liquid-glass-blog.vercel.app").replace(/\/+$/, "");
+const siteUrl = (process.env.SITE_URL || "https://mydesktop2026.dpdns.org").replace(/\/+$/, "");
 
 const XML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" };
 
