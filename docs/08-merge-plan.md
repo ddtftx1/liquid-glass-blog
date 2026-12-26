@@ -27,17 +27,27 @@
 | 页脚累计字数（`N 篇 · X.Xk 字`） | upxuu | `src/lib/site-stats.ts` |
 | 导航扩到：文章 / 归档 / 标签 / 说说 / 友链 / 关于 + 主题按钮 | 两者 | 所有 html 的 `<header class="nav">` |
 
-## 待做（下一轮）
+## 已落地（第二轮合并）
 
-| 功能 | 来源 | 说明 |
+| 功能 | 来源 | 落地位置 |
 | --- | --- | --- |
-| 壁纸设置增强：模糊 / 压暗滑杆、缓慢缩放（Ken Burns）、每 5/15/30/60 分钟自动换、纯渐变模式 | moying | 我们已有来源多选 + 方向 + 代理，只差这些「体验项」 |
-| 创作日历 / 建站统计（提交热力图、字数增长） | upxuu | 构建期从 `git log` 出数据，静态渲染，无需第三方 |
-| /activity 提交折线图（窗口切换、图例、悬停明细） | moying | 走 GitHub API 快照 + 本地刷新；可先做「本站 git 提交」简版 |
-| 朋友圈（友链 RSS 新文章聚合） | upxuu | 构建期抓 RSS（超时兜底），最近 15 天 |
-| 音乐播放器 | upxuu | 纯静态歌单（audio 元素 + 列表） |
-| 网站统计 / 服务状态 | upxuu | 需 Umami / 探针；可选接 |
-| 开往 / 彩蛋 | upxuu / moying | 页脚链接 / 小彩蛋 |
+| 壁纸设置增强：模糊 / 压暗滑杆、缓慢缩放（Ken Burns）、每 5/15/30/60 分钟自动换、纯渐变模式 | moying | `src/lib/wallpaper/prefs.ts`（`localStorage.wp:prefs`）；`wallpaper-ui.ts` 弹层「效果」区；`public/theme-boot.js` 首屏套用；`src/styles/wallpaper.css` 的 `data-wp-*` 选择器 |
+| 建站统计（提交总数 / 更新天数 / 总字数 / 最勤奋一天 / 已航行） | upxuu | `stats.html` / `src/stats.ts`；构建期 `build-content.mjs` 从 `git log --format=%cs` 生成 `src/generated/activity.json` |
+| 创作日历（今年提交热力图） | upxuu | 同 `stats.html`，CSS grid 色块 + `title` 悬停显示当天次数 |
+| 字数增长（按月累计） | upxuu | 同页；`src/lib/chart.ts` 画 SVG 折线（含面积） |
+| 提交折线图（30 天 / 90 天 / 一年 / 全部，滚动均值虚线，悬停明细） | moying | 同页 `#commit-chart`；`data-range` 切窗口，`renderLineChart` 的 `averageWindow` 画均值 |
+| 朋友圈（友链 RSS 新文章聚合，近 15 天） | upxuu | `moments.html` / `src/moments.ts`；构建期 `buildMoments()` 依次试每个友链的 `/rss.xml`、`/feed.xml`、`/atom.xml`…（8s 超时），失败沿用上次生成里的条目 |
+| 音乐播放器（静态歌单 + audio + 打乱顺序） | upxuu | `music.html` / `src/music.ts`；歌单在 `content/music.json` → `src/generated/music.json` |
+| 网站统计（可选 Umami）/ 服务状态 | upxuu | `src/lib/analytics.ts` 配 `VITE_UMAMI_WEBSITE_ID` 才挂 Umami 脚本；`stats.html` 底部「服务状态」现测首页 / 壁纸接口 / RSS 通不通 |
+| 开往 / 彩蛋 | upxuu / moying | 页脚「开往」→ travellings.cn；`src/lib/egg.ts`：↑↑↓↓←→←→BA 或 1.2 秒内连点页脚站名 5 次 → 大肥鱼游过（`prefers-reduced-motion` 时只出文字） |
+
+## 待做（后续可选）
+
+| 功能 | 说明 |
+| --- | --- |
+| 真正接 Umami 站点 | 脚本注入和 env 入口已留好，等建了 Umami 站点把 `VITE_UMAMI_WEBSITE_ID` 填进 `.env` 即可 |
+| 朋友圈实时刷新 | 现在是构建时抓一次；要更「实时」可以再加个定时重建 |
+| 文章页阅读量 | 暂无后端计数；可接 Umami 或自建轻接口 |
 
 ## 与 Anti-PPT 的约定
 

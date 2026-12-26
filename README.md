@@ -7,16 +7,16 @@
 
 ## 功能
 
-- **多页入口**：`index.html` / `post.html?slug=xxx` / `archive.html` / `tags.html` / `talks.html` / `friends.html` / `about.html` / `404.html`，纯静态托管零配置
+- **多页入口**：`index.html` / `post.html?slug=xxx` / `archive.html` / `tags.html` / `talks.html` / `friends.html` / `moments.html` / `music.html` / `stats.html` / `about.html` / `404.html`，纯静态托管零配置
 - **阅读体验**：深浅色双主题（首次跟随系统、切换后记住）、命令面板搜索（Ctrl/⌘+K 或 `/`）、本页目录、阅读进度条、图片灯箱、代码块复制
-- **其它页面**：归档（按年）、标签、说说（`content/talks.json`）、友链（`content/friends.json`）；文章页显示 git 修改次数；页脚累计字数（见 `docs/08-merge-plan.md`）
+- **其它页面**：归档（按年）、标签、说说（`content/talks.json`）、友链（`content/friends.json`）、朋友圈（友链 RSS 近 15 天聚合）、音乐（`content/music.json` 静态歌单）、统计（建站统计 / 创作日历热力图 / 字数增长 / 提交折线图 / 服务状态）；文章页显示 git 修改次数；页脚累计字数（见 `docs/08-merge-plan.md`）
 - **Liquid Glass 三层 UI**：壁纸层 L3、离散玻璃面板 L2（每页 ≤ 6 桌面 / ≤ 4 移动）、内容层 L1；支持 `backdrop-filter` 降级与 `prefers-reduced-transparency`
 - **字体自托管**：Noto Serif / Sans SC 子集（`public/fonts/*.woff2`，约 0.6 MB + 0.8 MB），不依赖外网字体 CDN；缺字回退系统字体，文章用字变多时 `npm run fonts` 重新裁
 - **订阅 / SEO**：构建时生成 `feed.xml`（RSS 2.0）、`sitemap.xml`、`robots.txt`（绝对地址由 `SITE_URL` 决定）
 - **文章**：`content/posts/*.md`（front-matter + Markdown），构建期渲染为 `src/generated/posts.json`，运行时零 markdown 依赖
 - **评论区**：自托管 Artalk 2.11 客户端（`public/vendor/artalk/`，不依赖 CDN），`IntersectionObserver` 懒加载，`pageKey` 用相对路径（换域名不丢评论）；前端限制 1000 字上限（实时计数）、少于 2 字不发、超过 2 个链接提示会进审核
 - **Artalk 自定义样式**：`src/styles/artalk-override.css` 覆盖全部 `--at-color-*` 变量、评论卡片无 blur、焦糖棕徽章/置顶胶囊/按钮
-- **壁纸**：**多选提供商**（本地 / 必应每日 / 摄影随机 / 二次元 / Wallhaven / Unsplash）+ **横屏 · 竖屏 · 任意**方向开关，勾选多个时每次随机挑一个；后端 `api/wallpaper.ts` 统一超时/缓存/SFW 过滤，浏览器直连不了图时自动走同源图片代理
+- **壁纸**：**多选提供商**（本地 / 必应每日 / 摄影随机 / 二次元 / Wallhaven / Unsplash）+ **横屏 · 竖屏 · 任意**方向开关，勾选多个时每次随机挑一个；弹层里还有模糊 / 压暗滑杆、缓慢缩放（Ken Burns）、每 5/15/30/60 分钟自动换、纯渐变模式（偏好存 `localStorage.wp:prefs`）。后端 `api/wallpaper.ts` 统一超时/缓存/SFW 过滤，浏览器直连不了图时自动走同源图片代理
 - **Anti-PPT**：正文阅读宽 680–720px，行高 1.75，唯一彩色 `#C8A27A`，不用蓝紫渐变、不用 emoji、不做三列卡片
 
 ## 快速开始
@@ -69,12 +69,14 @@ tags: [读书, 书房]
 ```
 ├─ index.html / post.html / about.html / 404.html   主入口
 ├─ archive.html / tags.html / talks.html / friends.html  归档 / 标签 / 说说 / 友链
+├─ moments.html / music.html / stats.html              朋友圈 / 音乐 / 统计
 ├─ api/wallpaper.ts                      壁纸多源代理（Vercel / Cloudflare Pages 共用的处理器）
 ├─ functions/api/wallpaper.ts            Cloudflare Pages Function 入口 → 调 api/wallpaper.ts
 ├─ content/posts/*.md                    文章源文件
 ├─ content/talks.json                    说说（短动态）
-├─ content/friends.json                  友链清单
-├─ scripts/build-content.mjs             Markdown → posts.json + feed/sitemap/robots
+├─ content/friends.json                  友链清单（朋友圈 RSS 也从这里抓）
+├─ content/music.json                    音乐页歌单
+├─ scripts/build-content.mjs             Markdown → posts + activity / talks / friends / moments / music + feed/sitemap/robots
 ├─ scripts/build-fonts.mjs               中文字体子集裁剪 → public/fonts/*.woff2
 ├─ public/
 │  ├─ favicon.svg
@@ -87,10 +89,13 @@ tags: [读书, 书房]
 ├─ src/
 │  ├─ main.ts / post.ts / about.ts / notfound.ts   页面入口脚本
 │  ├─ archive.ts / tags.ts / talks.ts / friends.ts  归档 / 标签 / 说说 / 友链入口
+│  ├─ moments.ts / music.ts / stats.ts               朋友圈 / 音乐 / 统计入口
 │  ├─ data/site.ts                       站点名、评论地址、壁纸源清单
 │  ├─ lib/wallpaper/{index,local,remote,preload,meta,types}.ts
 │  ├─ lib/{comments,comment-limits,shell,posts,dom,overscroll,wallpaper-ui}.ts
 │  ├─ lib/{boot,theme,search,post-extras,site-stats}.ts   主题 / 命令面板搜索 / 文章增强 / 页脚统计
+│  ├─ lib/{chart,analytics,egg}.ts       折线图 / Umami 统计 / 小彩蛋
+│  ├─ lib/wallpaper/prefs.ts            壁纸体验项偏好（模糊/压暗/慢缩放/自动换/纯渐变）
 │  └─ styles/{fonts,tokens,base,wallpaper,glass,layout,post,artalk-override}.css
 ├─ artalk/{.env.example,docker-compose.yml}
 ├─ docs/                                 设计规格（01~08）
@@ -122,7 +127,16 @@ tags: [读书, 书房]
 - 新文章里出现子集外的生僻字 → 浏览器按 `--font-serif/--font-sans` 字体栈回退系统字体；想把新字补进子集就 `npm run fonts`（要 `python3` + `fonttools`，字体源默认取系统 Noto CJK，可用 `FONT_SERIF_SRC` / `FONT_SANS_SRC` 覆盖）
 - **feed.xml / sitemap.xml / robots.txt**：`npm run build`（或 `npm run content`）时由 `scripts/build-content.mjs` 写入 `public/`；RSS 只输出摘要；绝对地址取 `SITE_URL`（环境变量或本地 `.env`，默认 `https://mydesktop2026.dpdns.org`）
 - **404**：`404.html` 独立入口（`vite.config.ts` 多页面 input 里的 `notfound`），不存在的路径由它兜底
-- **页脚**：所有页面统一有「拾笺 · 一个人的书房 / 订阅 · 换壁纸」；顶栏原来的「换」按钮已移除，dock 换成文字版「壁纸」（移动端隐藏 dock，靠页脚入口换壁纸）
+- **页脚**：所有页面统一有「拾笺 · 一个人的书房 / 订阅 · 朋友圈 · 音乐 · 统计 · 开往 · 换壁纸」；顶栏原来的「换」按钮已移除，dock 换成文字版「壁纸」（移动端隐藏 dock，靠页脚入口换壁纸）
+
+## 统计 / 朋友圈 / 音乐 / 开往 / 彩蛋
+
+- **统计**（`stats.html`）：建站统计 + 创作日历 + 字数增长 + 提交折线图 + 服务状态。提交数据来自 `scripts/build-content.mjs` 在构建时跑的 `git log --format=%cs`，产出 `src/generated/activity.json`；每次 `npm run build` 自动更新。
+- **朋友圈**（`moments.html`）：构建时读 `content/friends.json`，逐个试 `/rss.xml`、`/feed.xml`、`/atom.xml`、`/feed`、`/rss`（8s 超时），只留近 15 天的新文章 → `src/generated/moments.json`。某个友链抓不到时沿用上一次生成里还在 15 天内的条目，不会让构建失败；想给某个站指定 feed，可在 `friends.json` 里加 `"feed": "https://…"`。
+- **音乐**（`music.html`）：歌单在 `content/music.json`（`title` / `artist` / `src` / `note`），当前用的是 SoundHelix 的公共示例曲；点列表即播，播完自动下一首，可打乱顺序。
+- **开往**：页脚「开往」链到 `https://www.travellings.cn/go.html`。
+- **彩蛋**：键盘敲 ↑↑↓↓←→←→BA，或 1.2 秒内连点页脚站名 5 次 —— 大肥鱼会从屏幕下游过去（`prefers-reduced-motion` 下只出文字）。
+- **可选 Umami**：在 `.env` 配 `VITE_UMAMI_WEBSITE_ID`（可选 `VITE_UMAMI_SRC`）就会在所有页面挂 Umami 统计脚本；不配则没有第三方脚本。
 
 ## 评论区（Artalk）
 

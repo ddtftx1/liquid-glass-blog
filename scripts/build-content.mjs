@@ -242,6 +242,194 @@ async function buildFriends() {
   return friends;
 }
 
+/** 全仓库提交日期（按天计数）：给「创作日历」「提交折线图」用 */
+function gitActivity() {
+  try {
+    const out = execFileSync("git", ["log", "--format=%cs"], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    const dates = out
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .sort();
+    const days = {};
+    for (const d of dates) days[d] = (days[d] || 0) + 1;
+    return { days, total: dates.length, first: dates[0] || null, last: dates[dates.length - 1] || null };
+  } catch {
+    return { days: {}, total: 0, first: null, last: null };
+  }
+}
+
+/* ── 朋友圈：构建期抓友链的 RSS，只留最近 15 天 ── */
+
+const MOMENT_DAYS = 15;
+const FEED_PATHS = ["/rss.xml", "/feed.xml", "/atom.xml", "/feed", "/rss"];
+
+function decodeEntities(value) {
+  return String(value)
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
+function stripHtml(html) {
+  return decodeEntities(String(html).replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+}
+
+function feedTag(block, names) {
+  for (const name of names) {
+    const m = block.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, "i"));
+    if (m) return decodeEntities(m[1]).trim();
+  }
+  return "";
+}
+
+/** 同时认 RSS 2.0 的 <item> 与 Atom 的 <entry> */
+function parseFeed(xml, friend) {
+  const items = [];
+  const blocks = [
+    ...(xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || []),
+    ...(xml.match(/<entry[\s>][\s\S]*?<\/entry>/gi) || []),
+  ];
+  for (const block of blocks) {
+    const title = feedTag(block, ["title"]);
+    let url = feedTag(block, ["link"]);
+    if (!/^https?:\/\//i.test(url)) {
+      const href = block.match(/<link[^>]*href=["']([^"']+)["']/i);
+      url = href ? decodeEntities(href[1]) : "";
+    }
+    const rawDate = feedTag(block, ["pubDate", "published", "updated", "dc:date"]);
+    const time = new Date(rawDate);
+    if (!title || !/^https?:\/\//i.test(url) || Number.isNaN(time.getTime())) continue;
+    const summary = stripHtml(
+      feedTag(block, ["description", "summary", "content:encoded", "content"]),
+    ).slice(0, 120);
+    items.push({
+      friend: friend.name,
+      friendUrl: friend.url,
+      title,
+      url,
+      date: time.toISOString(),
+      summary,
+    });
+  }
+  return items;
+}
+
+async function fetchFriendFeed(friend) {
+  const rootUrl = friend.url.replace(/\/+$/, "");
+  const candidates = friend.feed ? [friend.feed] : FEED_PATHS.map((p) => rootUrl + p);
+  for (const url of candidates) {
+    try {
+      const res = await fetch(url, {
+        redirect: "follow",
+        headers: { "user-agent": "Mozilla/5.0 (compatible; shijian-blog feed reader)" },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) continue;
+      const xml = await res.text();
+      if (!/<(rss|feed|rdf:RDF)/i.test(xml)) continue;
+      const items = parseFeed(xml, friend);
+      if (items.length) return { url, items };
+    } catch {
+      /* 这个候选地址不可用，试下一个 */
+    }
+  }
+  return null;
+}
+
+/** 朋友圈：content/friends.json 的站点 → src/generated/moments.json */
+async function buildMoments() {
+  const momentsFile = path.join(outDir, "moments.json");
+  let friends = [];
+  try {
+    friends = JSON.parse(await readFile(path.join(root, "content", "friends.json"), "utf8"));
+  } catch {
+    friends = [];
+  }
+  let previous = null;
+  try {
+    previous = JSON.parse(await readFile(momentsFile, "utf8"));
+  } catch {
+    previous = null;
+  }
+
+  const cutoff = Date.now() - MOMENT_DAYS * 86_400_000;
+  const items = [];
+  const sources = [];
+  const failed = new Set();
+
+  await Promise.all(
+    (Array.isArray(friends) ? friends : []).map(async (row) => {
+      const name = String(row?.name ?? "").trim();
+      const url = String(row?.url ?? "").trim();
+      if (!name || !/^https?:\/\//i.test(url)) return;
+      const feed = row?.feed ? String(row.feed).trim() : "";
+      const got = await fetchFriendFeed({ name, url, feed });
+      if (got) {
+        sources.push({ name, url, feed: got.url, ok: true });
+        for (const item of got.items) {
+          if (new Date(item.date).getTime() >= cutoff) items.push(item);
+        }
+      } else {
+        failed.add(url);
+        sources.push({ name, url, feed, ok: false });
+      }
+    }),
+  );
+
+  // 这次没抓到的友链：沿用上一次生成里还在 15 天内的条目
+  for (const item of previous?.items ?? []) {
+    if (!failed.has(item.friendUrl)) continue;
+    if (new Date(item.date).getTime() < cutoff) continue;
+    if (items.some((it) => it.url === item.url)) continue;
+    items.push(item);
+  }
+
+  items.sort((a, b) => b.date.localeCompare(a.date));
+
+  const payload = {
+    generatedAt: new Date().toISOString(),
+    days: MOMENT_DAYS,
+    sources: sources.sort((a, b) => a.name.localeCompare(b.name)),
+    items: items.slice(0, 60),
+  };
+  await writeFile(momentsFile, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
+  return payload;
+}
+
+/** 音乐清单：content/music.json → src/generated/music.json */
+async function buildMusic() {
+  let raw = [];
+  try {
+    raw = JSON.parse(await readFile(path.join(root, "content", "music.json"), "utf8"));
+  } catch {
+    raw = [];
+  }
+  const tracks = [];
+  for (const row of Array.isArray(raw) ? raw : []) {
+    const title = String(row?.title ?? "").trim();
+    const src = String(row?.src ?? "").trim();
+    if (!title || !/^https?:\/\//i.test(src)) continue;
+    tracks.push({
+      title,
+      artist: String(row?.artist ?? "").trim(),
+      src,
+      note: String(row?.note ?? "").trim(),
+    });
+  }
+  await writeFile(path.join(outDir, "music.json"), `${JSON.stringify({ tracks }, null, 2)}\n`, "utf8");
+  return tracks;
+}
+
 async function build() {
   let files = [];
   try {
@@ -318,8 +506,27 @@ async function build() {
   await writeFile(outFile, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
   console.log(`[content] ${posts.length} 篇文章 → src/generated/posts.json`);
 
-  const [talks, friends] = await Promise.all([buildTalks(), buildFriends()]);
+  const activity = gitActivity();
+  await writeFile(
+    path.join(outDir, "activity.json"),
+    `${JSON.stringify({ ...activity, generatedAt: new Date().toISOString() }, null, 2)}\n`,
+    "utf8",
+  );
+  console.log(
+    `[content] ${activity.total} 次提交 / ${Object.keys(activity.days).length} 天有更新 → activity.json`,
+  );
+
+  const [talks, friends, moments, music] = await Promise.all([
+    buildTalks(),
+    buildFriends(),
+    buildMoments(),
+    buildMusic(),
+  ]);
   console.log(`[content] ${talks.length} 条说说 / ${friends.length} 个友链 → src/generated/`);
+  console.log(
+    `[content] 朋友圈 ${moments.items.length} 条（${moments.sources.filter((s) => s.ok).length}/${moments.sources.length} 个订阅可用）→ moments.json`,
+  );
+  console.log(`[content] ${music.length} 首歌 → music.json`);
 
   await mkdir(publicDir, { recursive: true });
   await writeFeed(posts);

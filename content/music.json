@@ -1,0 +1,20 @@
+[
+  {
+    "title": "SoundHelix Song 1",
+    "artist": "T. Schürger",
+    "src": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
+    "note": "公共示例音源，写东西时的背景声"
+  },
+  {
+    "title": "SoundHelix Song 2",
+    "artist": "T. Schürger",
+    "src": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
+    "note": "公共示例音源"
+  },
+  {
+    "title": "SoundHelix Song 3",
+    "artist": "T. Schürger",
+    "src": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3",
+    "note": "公共示例音源"
+  }
+]

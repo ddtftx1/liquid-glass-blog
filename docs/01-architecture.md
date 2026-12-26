@@ -12,6 +12,9 @@ liquid-glass-blog/
 ├─ tags.html                  标签页
 ├─ talks.html                 说说页
 ├─ friends.html               友链页
+├─ moments.html               朋友圈（友链 RSS 聚合，近 15 天）
+├─ music.html                 音乐播放器（静态歌单）
+├─ stats.html                 统计（建站统计 / 创作日历 / 字数增长 / 提交折线图 / 服务状态）
 ├─ package.json
 ├─ vite.config.ts             多页面入口 + API 代理 local 开发
 ├─ tsconfig.json
@@ -28,13 +31,14 @@ liquid-glass-blog/
 ├─ content/
 │  ├─ posts/                  文章源文件（Markdown + front-matter）
 │  ├─ talks.json              说说（短动态）
-│  └─ friends.json            友链清单
+│  ├─ friends.json            友链清单（朋友圈 RSS 也从这里抓）
+│  └─ music.json              音乐页歌单（title / artist / src / note）
 │     ├─ 2026-12-24-yu-pian-ji.md
 │     ├─ 2026-12-18-zao-chen-de-cha.md
 │     └─ 2026-12-10-yi-ge-ren-de-shu-fang.md
 │
 ├─ scripts/
-│  ├─ build-content.mjs       构建期渲染 Markdown → posts.json + feed.xml / sitemap.xml / robots.txt
+│  ├─ build-content.mjs       构建期生成 posts/activity/talks/friends/moments/music.json + feed/sitemap/robots
 │  └─ build-fonts.mjs         中文字体子集裁剪 → public/fonts/*.woff2
 │
 ├─ public/
@@ -57,9 +61,12 @@ liquid-glass-blog/
 │  ├─ post.ts                 文章页入口：渲染正文、上一篇/下一篇、挂载 Artalk
 │  ├─ about.ts
 │  ├─ notfound.ts             404 页入口脚本
-│  ├─ archive.ts / tags.ts / talks.ts / friends.ts   内页入口
-│  ├─ generated/
-│  │  └─ posts.json           构建产物（不入库，.gitignore）
+│  ├─ archive.ts / tags.ts / talks.ts / friends.ts / moments.ts / music.ts / stats.ts   内页入口
+│  ├─ generated/              构建产物（不入库，.gitignore）
+│  │  ├─ posts.json / talks.json / friends.json
+│  │  ├─ activity.json        git 提交按天计数（统计页）
+│  │  ├─ moments.json         友链 RSS 近 15 天聚合
+│  │  └─ music.json           音乐歌单
 │  ├─ data/
 │  │  └─ site.ts              站点名、导航项、评论服务地址、默认壁纸
 │  ├─ lib/
@@ -68,7 +75,8 @@ liquid-glass-blog/
 │  │  │  ├─ types.ts          Wallpaper / WallpaperAdapter 类型
 │  │  │  ├─ local.ts          local adapter（默认源 / 兜底）
 │  │  │  ├─ remote.ts         remote adapter（统一走后端 /api/wallpaper）
-│  │  │  └─ preload.ts        Image.decode() 预加载，超时即回退
+│  │  │  ├─ preload.ts        Image.decode() 预加载，超时即回退
+│  │  │  └─ prefs.ts          壁纸体验项（模糊/压暗/慢缩放/自动换/纯渐变，localStorage wp:prefs）
 │  │  ├─ comments.ts          Artalk.init 封装（读取 data/site.ts）
 │  │  ├─ boot.ts              各页共用启动（主题+搜索+壁纸+页脚统计）
 │  │  ├─ theme.ts             深浅主题切换
@@ -78,7 +86,10 @@ liquid-glass-blog/
 │  │  ├─ comment-limits.ts    评论区前端限制：字数上下限 + 链接数提示
 │  │  ├─ overscroll.ts        顶部下拉锁越界回弹
 │  │  ├─ shell.ts             导航高亮、dock 显隐
-│  │  ├─ wallpaper-ui.ts      壁纸弹层交互
+│  │  ├─ chart.ts             极简 SVG 折线图（悬停明细 / 滚动均值）
+│  │  ├─ analytics.ts         可选 Umami 统计脚本注入（VITE_UMAMI_WEBSITE_ID）
+│  │  ├─ egg.ts               小彩蛋：大肥鱼游过（Konami / 连点页脚站名）
+│  │  ├─ wallpaper-ui.ts      壁纸弹层交互 + 体验项控件
 │  │  ├─ posts.ts / dom.ts    列表渲染 / 小工具（el / qs / on）
 │  └─ styles/
 │     ├─ fonts.css            自托管字体 @font-face（→ public/fonts/*.woff2）

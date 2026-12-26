@@ -10,6 +10,12 @@ import {
   type WallpaperState,
 } from "./wallpaper/index";
 import { fetchAvailableSources } from "./wallpaper/meta";
+import {
+  AUTO_MINUTES,
+  getWallpaperPrefs,
+  resetWallpaperPrefs,
+  setWallpaperPrefs,
+} from "./wallpaper/prefs";
 
 const ORIENTATIONS: WallpaperOrientation[] = ["landscape", "portrait", "any"];
 const ORIENTATION_LABEL: Record<WallpaperOrientation, string> = {
@@ -83,6 +89,90 @@ export function initWallpaperUi(): void {
       orientationButtons.set(orientation, btn);
     }
   }
+
+  /* ── 体验项：模糊 / 压暗 / 缓慢缩放 / 自动换 / 纯渐变 ── */
+  const prefsBox = document.createElement("div");
+  prefsBox.className = "wp-prefs";
+  prefsBox.innerHTML = `
+    <p class="wallpaper-sheet__label">效果</p>
+    <div class="wp-ranges">
+      <label class="wp-range"><span>模糊</span><input type="range" min="0" max="20" step="1" data-wp-range="blur" aria-label="壁纸模糊程度"><output data-wp-out="blur">0px</output></label>
+      <label class="wp-range"><span>压暗</span><input type="range" min="0" max="100" step="1" data-wp-range="dim" aria-label="壁纸压暗程度"><output data-wp-out="dim">0%</output></label>
+    </div>
+    <div class="wp-toggles">
+      <button type="button" class="wp-source" data-wp-toggle="motion" aria-pressed="false" title="像电影镜头一样，慢慢地推近">缓慢缩放</button>
+      <button type="button" class="wp-source" data-wp-toggle="gradient" aria-pressed="false" title="不显示照片，只留一层跟壁纸主色走的渐变底">纯渐变</button>
+    </div>
+    <p class="wallpaper-sheet__label">自动换</p>
+    <div class="wallpaper-sheet__sources" data-wp-auto-group role="group" aria-label="自动换壁纸间隔"></div>
+    <p class="wp-prefs__foot"><button type="button" class="wp-reset" data-wp-reset>恢复默认效果</button></p>
+  `;
+  const actionsEl = dialog.querySelector(".wallpaper-sheet__actions");
+  if (actionsEl?.parentNode) actionsEl.parentNode.insertBefore(prefsBox, actionsEl);
+  else dialog.appendChild(prefsBox);
+
+  const blurInput = prefsBox.querySelector<HTMLInputElement>('[data-wp-range="blur"]');
+  const dimInput = prefsBox.querySelector<HTMLInputElement>('[data-wp-range="dim"]');
+  const blurOut = prefsBox.querySelector<HTMLOutputElement>('[data-wp-out="blur"]');
+  const dimOut = prefsBox.querySelector<HTMLOutputElement>('[data-wp-out="dim"]');
+  const motionBtn = prefsBox.querySelector<HTMLButtonElement>('[data-wp-toggle="motion"]');
+  const gradientBtn = prefsBox.querySelector<HTMLButtonElement>('[data-wp-toggle="gradient"]');
+  const autoBox = prefsBox.querySelector<HTMLElement>("[data-wp-auto-group]");
+  const autoButtons = new Map<number, HTMLButtonElement>();
+
+  for (const minutes of AUTO_MINUTES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "wp-source";
+    btn.textContent = minutes === 0 ? "关" : `${minutes} 分`;
+    btn.setAttribute("aria-pressed", "false");
+    btn.addEventListener("click", () => {
+      setWallpaperPrefs({ autoMinutes: minutes });
+      syncPrefsUi();
+      setStatus(minutes ? `每 ${minutes} 分钟换一张（页面开着的时候）。` : "自动换已关。");
+    });
+    autoBox?.appendChild(btn);
+    autoButtons.set(minutes, btn);
+  }
+
+  function syncPrefsUi(): void {
+    const prefs = getWallpaperPrefs();
+    if (blurInput) blurInput.value = String(prefs.blur);
+    if (dimInput) dimInput.value = String(prefs.dim);
+    if (blurOut) blurOut.textContent = `${prefs.blur}px`;
+    if (dimOut) dimOut.textContent = `${prefs.dim}%`;
+    motionBtn?.setAttribute("aria-pressed", prefs.motion ? "true" : "false");
+    gradientBtn?.setAttribute("aria-pressed", prefs.mode === "gradient" ? "true" : "false");
+    for (const [minutes, btn] of autoButtons) {
+      btn.setAttribute("aria-pressed", prefs.autoMinutes === minutes ? "true" : "false");
+    }
+  }
+
+  blurInput?.addEventListener("input", () => {
+    setWallpaperPrefs({ blur: Number(blurInput.value) });
+    syncPrefsUi();
+  });
+  dimInput?.addEventListener("input", () => {
+    setWallpaperPrefs({ dim: Number(dimInput.value) });
+    syncPrefsUi();
+  });
+  motionBtn?.addEventListener("click", () => {
+    const next = !getWallpaperPrefs().motion;
+    setWallpaperPrefs({ motion: next });
+    syncPrefsUi();
+    setStatus(next ? "缓慢缩放已开：图会慢慢推近。" : "缓慢缩放已关。");
+  });
+  gradientBtn?.addEventListener("click", () => {
+    const gradient = getWallpaperPrefs().mode !== "gradient";
+    setWallpaperPrefs({ mode: gradient ? "gradient" : "image" });
+    syncPrefsUi();
+    setStatus(gradient ? "已切到纯渐变：不显示照片，只留渐变底。" : "已切回图片壁纸。");
+  });
+  prefsBox.querySelector("[data-wp-reset]")?.addEventListener("click", () => {
+    resetWallpaperPrefs();
+    syncPrefsUi();
+    setStatus("壁纸效果已恢复默认。");
+  });
 
   function setStatus(text: string): void {
     if (statusEl) statusEl.textContent = text;

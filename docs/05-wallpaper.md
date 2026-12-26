@@ -12,6 +12,16 @@
 - 已知坑：nekos.best 图片对浏览器 UA 返回 403 → 图片代理固定用非浏览器 UA；nekos 单张 PNG 2–4MB → 服务端筛掉面积 > 2.4MP 的。
 - 越界回弹：`overscroll-behavior-y: none`（html+body）+ `src/lib/overscroll.ts` 的 touchmove 兜底，防止页面顶部被拉伸时壁纸跟着变形。
 
+### 0.1 体验项（第二轮，`localStorage["wp:prefs"]`）
+
+`src/lib/wallpaper/prefs.ts` 单独存一份偏好，和选源 / 方向互不覆盖：`{ blur: 0–20, dim: 0–100, motion: boolean, autoMinutes: 0|5|15|30|60, mode: "image"|"gradient" }`。
+
+- 写入 CSS 变量：`--wp-blur`（模糊 px）、`--wp-dim`（亮度乘数，1 → 0.25）、`--wp-blur-scale`（模糊时放大 5%，盖住虚出来的边）；`<html data-wp-motion="1">` 开 Ken Burns 缓慢缩放，`data-wp-gradient="1"` 切纯渐变。
+- `public/theme-boot.js` 在首屏前也读一次 `wp:prefs`，避免先闪一下原图。
+- 自动换用 `setInterval`：页面不可见时跳过、纯渐变模式跳过；间隔改了会重挂定时器。
+- 弹层里的滑杆 / 开关由 `wallpaper-ui.ts` 动态插入（不用每个 html 复制一份 DOM）；「恢复默认效果」一键清回默认值。
+- 纯渐变时底色仍取 `--wp-color`（当前壁纸主色，来自服务端返回的 `color`），浅色主题单独用纸白渐变。
+
 ## 1. 结构总览：两层 adapter
 
 ```

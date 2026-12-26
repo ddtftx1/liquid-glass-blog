@@ -13,7 +13,9 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: var(--wallpaper-filter);
+  /* --wp-blur / --wp-dim / --wp-blur-scale 由壁纸设置写入，默认值不改变原样 */
+  filter: var(--wallpaper-filter) blur(var(--wp-blur, 0px)) brightness(var(--wp-dim, 1));
+  transform: scale(var(--wp-blur-scale, 1));
   opacity: 0;
   transition: opacity var(--dur-wallpaper) var(--ease-out);
   will-change: opacity;
@@ -33,6 +35,29 @@
   pointer-events: none;
 }
 
+/* ── 缓慢缩放（Ken Burns）：只在设置里打开时生效 ── */
+@keyframes wp-drift {
+  from { transform: scale(1.04) translate3d(0, 0, 0); }
+  to { transform: scale(1.13) translate3d(-1.5%, -1.5%, 0); }
+}
+html[data-wp-motion="1"] .wallpaper-layer__img {
+  animation: wp-drift 46s ease-in-out infinite alternate;
+}
+
+/* ── 纯渐变模式：不显示图片，只留随壁纸主色走的渐变底 ── */
+html[data-wp-gradient="1"] .wallpaper-layer {
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--wp-color, #1b2029) 70%, #000) 0%,
+    #0e1014 72%
+  );
+}
+html[data-wp-gradient="1"] .wallpaper-layer__img { opacity: 0 !important; }
+html[data-theme="light"][data-wp-gradient="1"] .wallpaper-layer {
+  background: linear-gradient(155deg, #f4eee2 0%, #e6dccb 55%, #d4c7b2 100%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wallpaper-layer__img { transition: none; }
+  html[data-wp-motion="1"] .wallpaper-layer__img { animation: none; }
 }
