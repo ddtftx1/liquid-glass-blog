@@ -107,9 +107,7 @@ export function initWallpaperUi(): void {
     <div class="wallpaper-sheet__sources" data-wp-auto-group role="group" aria-label="自动换壁纸间隔"></div>
     <p class="wp-prefs__foot"><button type="button" class="wp-reset" data-wp-reset>恢复默认效果</button></p>
   `;
-  const actionsEl = dialog.querySelector(".wallpaper-sheet__actions");
-  if (actionsEl?.parentNode) actionsEl.parentNode.insertBefore(prefsBox, actionsEl);
-  else dialog.appendChild(prefsBox);
+  dialog.appendChild(prefsBox);
 
   const blurInput = prefsBox.querySelector<HTMLInputElement>('[data-wp-range="blur"]');
   const dimInput = prefsBox.querySelector<HTMLInputElement>('[data-wp-range="dim"]');

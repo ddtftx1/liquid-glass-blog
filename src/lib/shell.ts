@@ -17,7 +17,7 @@ export type PageKey =
 export function initShell(page: PageKey): void {
   lockOverscroll();
 
-  const navKey = page === "post" || page === "notfound" ? "home" : page === "moments" ? "friends" : page;
+  const navKey = page === "post" || page === "notfound" ? "home" : page;
   document.querySelectorAll<HTMLAnchorElement>(".nav__links a[data-nav]").forEach((a) => {
     if (a.dataset.nav === navKey) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
