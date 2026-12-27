@@ -1,6 +1,6 @@
 # 10 · 后台（admin.mydesktop2026.dpdns.org）：博主写文章
 
-> 只有 `role='admin'` 能进；页面 `admin.html`（`src/admin.ts` + `src/lib/admin.ts` + `src/styles/admin.css`），数据存 D1 `posts` 表，接口 `functions/api/posts.ts`。
+> 只有 `role='admin'` 能进；页面 `admin.html`（`src/admin.ts` + `src/lib/admin.ts` + `src/styles/admin.css`），数据存 D1 `posts` 表（说说在 `talks` 表），接口 `functions/api/posts.ts` / `functions/api/talks.ts`。
 >
 > **入口是独立子域**：`https://admin.mydesktop2026.dpdns.org/`（同一个 Pages 项目加的自定义域，CNAME → `1-1y1.pages.dev`）。
 
@@ -97,7 +97,36 @@ CREATE TABLE media (
   - 列表下方注明构建期文章（只读，发布走 `npm run publish`）
   - 编辑器：标题、slug、日期、摘要、标签、封面、草稿开关、Markdown 正文
   - 保存 → `POST /api/posts` → 回列表并提示；删除 → `DELETE /api/posts?slug=`
+- 说说列表 / 编辑器：时间 + 署名 + 标签 + 正文摘要，编辑 / 删除；「写一条说说」→ 内容 / 时间 / 标签 / 署名 → `POST /api/talks`
 - 入口：侧边栏「功能 · 后台」（管理员才显示）、`/login` 账号面板「后台」按钮——都写 `/admin.html`，中间件 302 到 admin 子域
+
+## 说说管理（`/api/talks`，后台「说说」分区）
+
+后台第三个 tab，写短动态（说说），和 `content/talks.json` 那些构建期说说**合并**显示在 `/talks.html`（按时间倒序）。
+
+```sql
+CREATE TABLE talks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  text TEXT NOT NULL,                 -- 内容（Markdown：链接 / 行内代码 / **加粗**，前端用 marked 渲染）
+  tags TEXT NOT NULL DEFAULT '[]',    -- JSON 数组字符串
+  author TEXT NOT NULL DEFAULT '',    -- 留空 = 博主本人；写「大肥鱼」就是它的号发的
+  date TEXT NOT NULL,                 -- "YYYY-MM-DD HH:MM"
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+```
+
+建表：`npx wrangler d1 execute blog-comments --remote --file=db/migrate-2026-12-talks.sql`
+
+| 方法 | 请求 | 说明 |
+| --- | --- | --- |
+| GET | `/api/talks` | 全部说说（公开，按 `date DESC, id DESC`） |
+| POST | `{ id?, text, tags?, author?, date? }` | 新建 / 更新（带 `id` 就是改）；仅管理员；`text` 1–1000 字；`date` 不传用东八区当前时间 |
+| DELETE | `?id=123` | 删除；仅管理员 |
+
+- 前端 `src/talks.ts` 先拿构建期 `src/generated/talks.json`，再 `fetch('/api/talks')`（5 秒超时，失败就当没有）合并、按 `date` 倒序渲染；渲染口径和构建脚本一致（`marked` + 外链 `target="_blank" rel="noopener noreferrer"`）
+- 后台「说说」列表显示时间、署名、标签、正文摘要，可新建 / 编辑 / 删除；列表下方注明构建期说说数量（只读）
+- 编辑器字段：内容、时间（`datetime-local` → 存 `YYYY-MM-DD HH:MM`）、标签（逗号分隔）、署名（留空 = 博主）
 
 ## 账号管理（`/api/users`，后台「账号」分区）
 
@@ -107,7 +136,7 @@ CREATE TABLE media (
 | POST | `{ id, role }` | 改角色（`admin` / `reader`）；不能改自己；博主（owner）不能降级 |
 | DELETE | `?id=xxx` | 删账号：清 sessions + 评论软删（`deleted=1`）+ 删 users 行；不能删自己 / 博主 |
 
-- 后台顶部「文章 / 账号」两个 tab（`data-action="tab"`）；账号列表显示「博主 / 管理员 / 读者」徽章、邮箱、来源、注册日期、评论数
+- 后台顶部「文章 / 说说 / 账号」三个 tab（`data-action="tab"`）；账号列表显示「博主 / 管理员 / 读者」徽章、邮箱、来源、注册日期、评论数
 - 前端不给改自己 / 博主的按钮（disabled），服务端也再校验一遍
 
 ## 限制

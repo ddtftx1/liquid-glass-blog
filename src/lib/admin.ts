@@ -1,5 +1,6 @@
 import { escapeHtml } from "./dom";
 import { postUrl, posts as staticPosts } from "./posts";
+import talksData from "../generated/talks.json";
 
 interface User {
   id: number;
@@ -31,6 +32,26 @@ interface AdminUser {
   owner: boolean;
 }
 
+interface AdminTalk {
+  id: number;
+  text: string;
+  tags: string[];
+  author: string;
+  date: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+interface TalkDraft {
+  id: number | null;
+  text: string;
+  tags: string;
+  author: string;
+  date: string;
+}
+
+const staticTalksCount = ((talksData as { talks?: unknown[] }).talks ?? []).length;
+
 interface Draft {
   oldSlug: string;
   slug: string;
@@ -53,6 +74,16 @@ function emptyDraft(): Draft {
   return { oldSlug: "", slug: "", title: "", date: todayText(), summary: "", tags: "", cover: "", draft: false, content: "" };
 }
 
+function nowTalkText(): string {
+  const now = new Date();
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
+function emptyTalkDraft(): TalkDraft {
+  return { id: null, text: "", tags: "", author: "", date: nowTalkText() };
+}
+
 /** /admin 后台：仅管理员（博主）可见，文章存 D1（/api/posts） */
 export function mountAdmin(): void {
   const appNode = document.getElementById("admin-app");
@@ -67,9 +98,12 @@ export function mountAdmin(): void {
   let list: AdminPost[] = [];
   let view: "list" | "edit" = "list";
   let draft: Draft | null = null;
-  let tab: "posts" | "users" = "posts";
+  let tab: "posts" | "talks" | "users" = "posts";
   let users: AdminUser[] = [];
   let usersLoaded = false;
+  let talks: AdminTalk[] = [];
+  let talksLoaded = false;
+  let talkDraft: TalkDraft | null = null;
 
   function setNotice(text: string, kind: "error" | "ok" | "" = "error"): void {
     notice = text;
@@ -240,6 +274,7 @@ export function mountAdmin(): void {
   function tabsHtml(): string {
     return `<div class="admin__tabs" role="tablist" aria-label="后台分区">
         <button class="admin__tab${tab === "posts" ? " is-on" : ""}" type="button" role="tab" aria-selected="${tab === "posts"}" data-action="tab" data-tab="posts">文章${list.length ? ` · ${list.length}` : ""}</button>
+        <button class="admin__tab${tab === "talks" ? " is-on" : ""}" type="button" role="tab" aria-selected="${tab === "talks"}" data-action="tab" data-tab="talks">说说${talksLoaded ? ` · ${talks.length}` : ""}</button>
         <button class="admin__tab${tab === "users" ? " is-on" : ""}" type="button" role="tab" aria-selected="${tab === "users"}" data-action="tab" data-tab="users">账号${usersLoaded ? ` · ${users.length}` : ""}</button>
       </div>`;
   }
@@ -271,8 +306,69 @@ export function mountAdmin(): void {
       <p class="admin__note">「博主」是识别管理员用的一号（ADMIN_EMAIL / ADMIN_NAME / ADMIN_GITHUB），不能降级或删除；自己也不能改自己 / 删自己。删除账号会连带清掉它的登录会话，它的评论会被隐藏（不删内容行）。</p>`;
   }
 
+  function talksListHtml(): string {
+    const rows = talks
+      .map((t) => {
+        const who = t.author ? escapeHtml(t.author) : "博主";
+        const tagText = t.tags.length ? ` · ${t.tags.map((x) => `#${escapeHtml(x)}`).join(" ")}` : "";
+        return `<li class="admin__item">
+          <time datetime="${escapeHtml(t.date)}">${escapeHtml(t.date)}</time>
+          <div class="admin__item-main">
+            <span class="admin__item-meta">${who}${tagText}</span>
+            <p class="admin__talk-text">${escapeHtml(t.text)}</p>
+          </div>
+          <span class="admin__item-actions">
+            <button class="admin__btn admin__btn--small" type="button" data-action="talk-edit" data-id="${t.id}">编辑</button>
+            <button class="admin__btn admin__btn--small admin__btn--danger" type="button" data-action="talk-delete" data-id="${t.id}">删除</button>
+          </span>
+        </li>`;
+      })
+      .join("");
+
+    const staticNote = staticTalksCount
+      ? `<p class="admin__note">构建期说说（<code>content/talks.json</code>，只读，发布走 <code>npm run build</code>）：${staticTalksCount} 条，和这里写的会合并显示在「说说」页。</p>`
+      : "";
+
+    return `<div class="admin__bar">
+        <p class="admin__count">后台说说 ${talks.length} 条</p>
+        <button class="admin__btn admin__btn--accent" type="button" data-action="talk-new">写一条说说</button>
+      </div>
+      ${talks.length ? `<ol class="admin__list">${rows}</ol>` : `<p class="admin__empty">后台还没写过说说，点「写一条说说」。</p>`}
+      ${staticNote}`;
+  }
+
+  function talkEditorHtml(d: TalkDraft): string {
+    const localDate = d.date.includes(" ") ? d.date.replace(" ", "T") : `${d.date}T00:00`;
+    return `<form class="admin__form" data-form="talk">
+      <label class="admin__field">
+        <span>说说内容（支持 Markdown：链接、行内代码、**加粗**）</span>
+        <textarea class="admin__input" name="talk-text" rows="8" maxlength="1000" required>${escapeHtml(d.text)}</textarea>
+      </label>
+      <div class="admin__row">
+        <label class="admin__field">
+          <span>时间</span>
+          <input class="admin__input" name="talk-date" type="datetime-local" value="${escapeHtml(localDate)}" required>
+        </label>
+        <label class="admin__field">
+          <span>标签（逗号分隔）</span>
+          <input class="admin__input" name="talk-tags" type="text" placeholder="日常, 摸鱼" value="${escapeHtml(d.tags)}">
+        </label>
+      </div>
+      <label class="admin__field">
+        <span>署名（留空 = 博主本人；写「大肥鱼」就是它发的）</span>
+        <input class="admin__input" name="talk-author" type="text" maxlength="16" placeholder="大肥鱼" value="${escapeHtml(d.author)}">
+      </label>
+      <div class="admin__actions">
+        <button class="admin__btn admin__btn--accent" type="submit"${busy ? " disabled" : ""}>${d.id ? "保存" : "发布"}</button>
+        <button class="admin__btn" type="button" data-action="talk-cancel">返回列表</button>
+        ${d.id ? `<button class="admin__btn admin__btn--danger" type="button" data-action="talk-delete" data-id="${d.id}">删除这条</button>` : ""}
+      </div>
+    </form>`;
+  }
+
   function listHtml(): string {
-    return `${tabsHtml()}${tab === "posts" ? postsListHtml() : usersHtml()}`;
+    const body = tab === "posts" ? postsListHtml() : tab === "talks" ? talksListHtml() : usersHtml();
+    return `${tabsHtml()}${body}`;
   }
 
   function editorHtml(d: Draft): string {
@@ -347,6 +443,8 @@ export function mountAdmin(): void {
       body = `<div class="admin__gate"><p>当前登录的是 ${escapeHtml(user.name)}，只有博主（AdroitHare8579）能用后台。</p><a class="admin__btn admin__btn--link" href="/login">切换账号</a></div>`;
     } else if (view === "edit" && draft) {
       body = editorHtml(draft);
+    } else if (tab === "talks" && talkDraft) {
+      body = talkEditorHtml(talkDraft);
     } else {
       body = listHtml();
     }
@@ -373,6 +471,17 @@ export function mountAdmin(): void {
     }
   }
 
+  async function loadTalks(): Promise<void> {
+    try {
+      const data = await api("/api/talks");
+      talks = Array.isArray(data.talks) ? (data.talks as AdminTalk[]) : [];
+      talksLoaded = true;
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "说说列表加载失败");
+      talksLoaded = true;
+    }
+  }
+
   async function init(): Promise<void> {
     try {
       const data = await api("/api/auth");
@@ -387,7 +496,44 @@ export function mountAdmin(): void {
 
   app.addEventListener("submit", (event) => {
     const form = event.target as HTMLFormElement;
-    if (form.dataset.form !== "post" || busy || !draft) return;
+    if (busy) return;
+
+    if (form.dataset.form === "talk") {
+      event.preventDefault();
+      if (!talkDraft) return;
+      const talkData = new FormData(form);
+      talkDraft.text = String(talkData.get("talk-text") || "").trim();
+      talkDraft.tags = String(talkData.get("talk-tags") || "").trim();
+      talkDraft.author = String(talkData.get("talk-author") || "").trim();
+      talkDraft.date = String(talkData.get("talk-date") || "").trim().replace("T", " ");
+      busy = true;
+      render();
+      void api("/api/talks", {
+        method: "POST",
+        body: JSON.stringify({
+          id: talkDraft.id || undefined,
+          text: talkDraft.text,
+          tags: talkDraft.tags,
+          author: talkDraft.author,
+          date: talkDraft.date,
+        }),
+      })
+        .then(() => {
+          talkDraft = null;
+          setNotice("说说保存好了。", "ok");
+          return loadTalks();
+        })
+        .catch((err: unknown) => {
+          setNotice(err instanceof Error ? err.message : "保存失败");
+        })
+        .finally(() => {
+          busy = false;
+          render();
+        });
+      return;
+    }
+
+    if (form.dataset.form !== "post" || !draft) return;
     event.preventDefault();
     const data = new FormData(form);
     draft.title = String(data.get("title") || "").trim();
@@ -432,10 +578,17 @@ export function mountAdmin(): void {
   });
 
   app.addEventListener("input", (event) => {
-    if (!draft) return;
     const el = event.target as HTMLInputElement | HTMLTextAreaElement;
     const name = el.getAttribute("name");
     if (!name) return;
+    if (talkDraft && name.startsWith("talk-")) {
+      if (name === "talk-text") talkDraft.text = el.value;
+      else if (name === "talk-tags") talkDraft.tags = el.value;
+      else if (name === "talk-author") talkDraft.author = el.value;
+      else if (name === "talk-date") talkDraft.date = el.value.replace("T", " ");
+      return;
+    }
+    if (!draft) return;
     if (name === "title") draft.title = el.value;
     else if (name === "slug") draft.slug = el.value;
     else if (name === "date") draft.date = el.value;
@@ -463,14 +616,16 @@ export function mountAdmin(): void {
     const slug = btn.dataset.slug || "";
 
     if (action === "tab") {
-      const nextTab = btn.dataset.tab === "users" ? "users" : "posts";
-      if (tab === nextTab && view === "list") return;
+      const nextTab = btn.dataset.tab === "users" ? "users" : btn.dataset.tab === "talks" ? "talks" : "posts";
+      if (tab === nextTab && view === "list" && !talkDraft) return;
       tab = nextTab;
       view = "list";
       draft = null;
+      talkDraft = null;
       setNotice("");
       render();
       if (tab === "users" && !usersLoaded) void loadUsers().then(() => render());
+      if (tab === "talks" && !talksLoaded) void loadTalks().then(() => render());
       return;
     }
 
@@ -504,6 +659,56 @@ export function mountAdmin(): void {
         .then(() => {
           setNotice(`「${name}」删掉了。`, "ok");
           return loadUsers();
+        })
+        .catch((err: unknown) => {
+          setNotice(err instanceof Error ? err.message : "删除失败");
+        })
+        .finally(() => {
+          busy = false;
+          render();
+        });
+      return;
+    }
+
+    if (action === "talk-new") {
+      talkDraft = emptyTalkDraft();
+      tab = "talks";
+      view = "list";
+      draft = null;
+      setNotice("");
+      render();
+      app.querySelector<HTMLTextAreaElement>('textarea[name="talk-text"]')?.focus();
+      return;
+    }
+
+    if (action === "talk-edit") {
+      const id = Number(btn.dataset.id);
+      const talk = talks.find((t) => t.id === id);
+      if (!talk) return;
+      talkDraft = { id: talk.id, text: talk.text, tags: talk.tags.join(", "), author: talk.author, date: talk.date };
+      setNotice("");
+      render();
+      return;
+    }
+
+    if (action === "talk-cancel") {
+      talkDraft = null;
+      setNotice("");
+      render();
+      return;
+    }
+
+    if (action === "talk-delete") {
+      const id = Number(btn.dataset.id);
+      if (!id || busy) return;
+      if (!window.confirm("删掉这条说说？")) return;
+      busy = true;
+      setNotice("");
+      void api(`/api/talks?id=${id}`, { method: "DELETE" })
+        .then(() => {
+          talkDraft = null;
+          setNotice("删掉了。", "ok");
+          return loadTalks();
         })
         .catch((err: unknown) => {
           setNotice(err instanceof Error ? err.message : "删除失败");

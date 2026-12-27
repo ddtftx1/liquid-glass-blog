@@ -26,6 +26,7 @@
 .admin__item-title { color: var(--text-1); font-family: var(--font-serif); font-size: var(--fs-lead); text-decoration: none; }
 .admin__item-title:hover { color: var(--accent); }
 .admin__item-meta { color: var(--text-3); font-size: var(--fs-caption); font-family: var(--font-mono); word-break: break-all; }
+.admin__talk-text { margin: 0; color: var(--text-1); font-size: var(--fs-small); line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
 .admin__draft { color: var(--accent); }
 .admin__item-actions { display: flex; gap: var(--s-2); flex: none; }
 .admin__btn {
@@ -70,8 +71,8 @@
 .admin__check { display: flex; align-items: center; gap: var(--s-2); color: var(--text-2); font-size: var(--fs-small); cursor: pointer; }
 .admin__check input { width: 16px; height: 16px; accent-color: var(--accent); }
 .admin__actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-/* 分区 tab：文章 / 账号 */
-.admin__tabs { display: flex; gap: var(--s-2); padding-bottom: var(--s-4); border-bottom: 1px solid var(--line-weak); }
+/* 分区 tab：文章 / 说说 / 账号 */
+.admin__tabs { display: flex; flex-wrap: wrap; gap: var(--s-2); padding-bottom: var(--s-4); border-bottom: 1px solid var(--line-weak); }
 .admin__tab {
   padding: 5px 14px;
   border: 1px solid transparent;
