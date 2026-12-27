@@ -98,7 +98,7 @@ function initSidebar(page: PageKey): void {
   wrap.hidden = true;
   wrap.innerHTML = `
     <div class="sidebar__scrim" data-sidebar-close></div>
-    <aside class="sidebar__panel" role="dialog" aria-modal="true" aria-label="菜单">
+    <aside class="sidebar__panel panel panel--strong" role="dialog" aria-modal="true" aria-label="菜单">
       <header class="sidebar__head">
         <div class="sidebar__who">
           <img class="sidebar__avatar" src="https://avatars.githubusercontent.com/u/308030053?v=4" alt="" width="36" height="36" loading="lazy" onerror="this.onerror=null;this.src='/avatar.svg'">
@@ -145,18 +145,30 @@ function initSidebar(page: PageKey): void {
   });
 
   const panel = wrap.querySelector<HTMLElement>(".sidebar__panel");
+  const toggles = document.querySelectorAll<HTMLElement>("[data-sidebar-open]");
+  const setExpanded = (on: boolean): void => {
+    toggles.forEach((btn) => btn.setAttribute("aria-expanded", on ? "true" : "false"));
+  };
   const open = (): void => {
     wrap.hidden = false;
     if (panel) panel.scrollTop = 0; // 每次打开都从顶部开始（不然会停在上次滑到的位置）
     document.documentElement.classList.add("sidebar-open");
+    setExpanded(true);
   };
   const close = (): void => {
     wrap.hidden = true;
     document.documentElement.classList.remove("sidebar-open");
+    setExpanded(false);
   };
 
-  document.querySelectorAll<HTMLElement>("[data-sidebar-open]").forEach((btn) => {
-    btn.addEventListener("click", open);
+  // 再点一次「侧栏」按钮 = 收起（浮层的常规行为）
+  toggles.forEach((btn) => {
+    btn.setAttribute("aria-expanded", "false");
+    btn.setAttribute("aria-controls", "sidebar");
+    btn.addEventListener("click", () => {
+      if (wrap.hidden) open();
+      else close();
+    });
   });
   wrap.querySelectorAll<HTMLElement>("[data-sidebar-close]").forEach((el) => {
     el.addEventListener("click", close);

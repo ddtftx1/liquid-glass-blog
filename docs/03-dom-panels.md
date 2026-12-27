@@ -233,9 +233,12 @@
 | 7 | 关于面板 | `.about.panel` | 关于页 | panel | strong | ✅ | ✅ |
 | 8 | 底部 dock | `.dock.panel` | 全部 | pill | 默认 | ✅ | ✅（缩小） |
 | 9 | 壁纸弹层 | `.wallpaper-sheet.panel` | 按需 | panel | strong | 打开时 | 打开时 |
+| 10 | 侧栏菜单浮层 | `.sidebar__panel.panel.panel--strong` | 全部（点「侧栏」时） | card | strong | 打开时 | 打开时 |
 
 **首页可见面板数：导航 + 刊头 + 首篇 + 列表 + 侧栏 3 张卡 + dock = 8（桌面）/ 7（移动，dock 隐藏）**；文章页 4，关于页 3。
 （侧栏照 upxuu 拆成 3 张悬浮卡是有意超出原 ≤6 上限，见上面说明。）
+
+**侧栏菜单浮层**（`#sidebar`，`src/lib/shell.ts` 的 `initSidebar()`）：不是全屏抽屉，而是 `position: fixed` 紧贴「侧栏」按钮下方的小玻璃卡（`width: min(300px, calc(100vw - 32px))`、`max-height` 按视口限高、内部 `overflow-y:auto`）；`.sidebar__scrim` 是透明点击层（只负责点外面关闭，不压暗页面）；按钮改成 toggle（再点收起），`aria-expanded` 同步；打开时 `<html>` 挂 `.sidebar-open`。
 
 ### 绝不允许加 `.panel` 的东西
 

@@ -551,29 +551,40 @@ html.wpview-open { overflow: hidden; }
 }
 .nav__menu:hover { color: var(--text-1); background: var(--accent-weak); }
 
-/* ── 侧边栏（右侧抽屉）：页面 / 更多 / 功能 ── */
-.sidebar { position: fixed; inset: 0; z-index: var(--z-modal); }
-.sidebar__scrim { position: absolute; inset: 0; background: rgba(6, 8, 12, .45); }
+/* ── 侧栏菜单：悬浮式小浮层（照 upxuu 的 mobile-menu-dropdown） ──
+   从导航胶囊里的「侧栏」按钮正下方弹出，窄窄一块玻璃卡，不再整屏抽屉。
+   .sidebar 只负责定位（右缘和导航胶囊对齐），真正的卡片是 .sidebar__panel（带 .panel 玻璃）。 */
+.sidebar {
+  position: fixed;
+  top: calc(var(--top-nav) + var(--h-nav) + var(--s-3));
+  right: max(16px, calc(50vw - 360px));
+  z-index: var(--z-modal);
+  display: flex;
+  width: min(300px, calc(100vw - 32px));
+  max-height: calc(100vh - var(--top-nav) - var(--h-nav) - var(--s-3) - var(--s-4));
+}
+@supports (height: 100dvh) {
+  .sidebar {
+    max-height: calc(100dvh - var(--top-nav) - var(--h-nav) - var(--s-3) - var(--s-4));
+  }
+}
+/* 透明点击层：只负责「点外面关掉」，不压暗页面 */
+.sidebar__scrim { position: fixed; inset: 0; background: transparent; }
+.sidebar[hidden] { display: none; }
 .sidebar__panel {
-  position: absolute;
-  top: 0;
-  right: 0;
-  height: 100%;
-  width: min(340px, calc(100% - 48px));
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: var(--s-5) var(--s-5) var(--s-7);
+  padding: var(--s-4) var(--s-4) var(--s-5);
   overflow-y: auto;
   overscroll-behavior: contain;
   color: var(--text-1);
-  border-left: 1px solid var(--line-weak);
-  background: var(--glass-fallback-bg-strong);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  animation: sidebar-in .22s var(--ease-out);
+  transform-origin: top right;
+  animation: pop-in .16s var(--ease-out);
 }
-@keyframes sidebar-in {
-  from { transform: translateX(24px); opacity: 0; }
+@keyframes pop-in {
+  from { transform: translateY(-6px) scale(.98); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 .sidebar__head {
