@@ -114,6 +114,7 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 ├─ scripts/build-fonts.mjs              中文字体子集裁剪 → public/fonts/*.woff2
 ├─ public/
 │  ├─ favicon.svg / avatar.svg / theme-boot.js / _headers
+│  ├─ avatar/dafeiyu.webp              大肥鱼账号头像（评论区用，users.avatar 指到这）
 │  ├─ covers/*.svg                      构建期自动生成的封面
 │  ├─ feed.xml / sitemap.xml / robots.txt  构建期生成
 │  ├─ fonts/noto-{serif,sans}-sc-subset.woff2

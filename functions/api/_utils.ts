@@ -7,6 +7,8 @@ export interface SessionUser {
   id: number;
   name: string;
   role: string;
+  /** 头像 URL（空 = 评论里用首字圆圈） */
+  avatar?: string;
 }
 
 export interface CommentEnv {
@@ -140,18 +142,18 @@ export async function currentUser(request: Request, db: D1Database): Promise<Ses
     if (!token) continue;
     const row = await db
       .prepare(
-        `SELECT u.id AS id, u.name AS name, u.role AS role, s.expires_at AS expires_at
+        `SELECT u.id AS id, u.name AS name, u.role AS role, u.avatar AS avatar, s.expires_at AS expires_at
            FROM sessions s JOIN users u ON u.id = s.user_id
           WHERE s.token = ?`,
       )
       .bind(token)
-      .first<{ id: number; name: string; role: string; expires_at: number }>();
+      .first<{ id: number; name: string; role: string; avatar?: string | null; expires_at: number }>();
     if (!row) continue;
     if (Number(row.expires_at) < Date.now()) {
       await db.prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
       continue;
     }
-    return { id: Number(row.id), name: row.name, role: row.role };
+    return { id: Number(row.id), name: row.name, role: row.role, avatar: row.avatar || "" };
   }
   return null;
 }

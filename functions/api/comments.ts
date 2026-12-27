@@ -19,6 +19,7 @@ interface CommentRow {
   created_at: string;
   author: string;
   role: string;
+  avatar: string;
   user_id: number;
 }
 
@@ -32,6 +33,7 @@ function serialize(row: CommentRow, env: CommentEnv) {
     parentId: row.parent_id === null ? null : Number(row.parent_id),
     author: row.author,
     role: row.role,
+    avatar: row.avatar || "",
     owner: isOwnerName(env, row.author),
     content: row.content,
     createdAt: row.created_at,
@@ -45,7 +47,7 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
 
   const result = await context.env.DB.prepare(
     `SELECT c.id, c.slug, c.parent_id, c.content, c.created_at, c.user_id,
-            u.name AS author, u.role AS role
+            u.name AS author, u.role AS role, u.avatar AS avatar
        FROM comments c JOIN users u ON u.id = c.user_id
       WHERE c.slug = ? AND c.deleted = 0
       ORDER BY c.id ASC

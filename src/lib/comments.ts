@@ -5,6 +5,7 @@ interface Comment {
   parentId: number | null;
   author: string;
   role: string;
+  avatar?: string;
   owner?: boolean;
   content: string;
   createdAt: string;
@@ -83,8 +84,11 @@ export function mountComments(slug: string, title: string): void {
     if (canDelete) {
       actions.push(`<button type="button" data-action="delete" data-id="${c.id}">删除</button>`);
     }
+    const avatar = c.avatar
+      ? `<img class="comment__avatar comment__avatar--img" src="${escapeHtml(c.avatar)}" alt="" width="36" height="36" loading="lazy" decoding="async">`
+      : `<span class="comment__avatar" aria-hidden="true">${escapeHtml(c.author.slice(0, 1))}</span>`;
     return `<li class="comment">
-      <span class="comment__avatar" aria-hidden="true">${escapeHtml(c.author.slice(0, 1))}</span>
+      ${avatar}
       <div class="comment__main">
         <p class="comment__meta"><strong>${escapeHtml(c.author)}</strong>${badge}<time datetime="${escapeHtml(c.createdAt)}">${timeText(c.createdAt)}</time></p>
         <p class="comment__text">${linkify(escapeHtml(c.content))}</p>

@@ -5,7 +5,7 @@
 
 ## 数据表（D1 `blog-comments`，binding `DB`）
 
-- `users`：`id, name, name_key, email, email_key, password_hash, salt, role('admin'|'reader'), provider('email'|'github'|'google'|'local'), provider_id, created_at`
+- `users`：`id, name, name_key, email, email_key, password_hash, salt, role('admin'|'reader'), provider('email'|'github'|'google'|'local'), provider_id, created_at, avatar`（`avatar` = 头像 URL，空 = 评论里用首字圆圈；老库升级 `db/migrate-2026-12-avatar.sql`）
 - `sessions`：`token, user_id, expires_at（毫秒）, created_at`；Cookie `shijian_session`（HttpOnly, SameSite=Lax, Secure, 30 天）
 - `email_codes`：`id, email_key, code, expires_at, used, created_at`；验证码 6 位、10 分钟有效、同邮箱 60 秒冷却、10 分钟最多 5 封
 - `comments`：`id, slug, user_id, parent_id, content, created_at, deleted`；评论 2–1000 字、10 秒冷却、一层回复
@@ -45,7 +45,7 @@
 - 用 GitHub `@ddtftx1` 登录，或邮箱 `ddtftx1@outlook.com` 验证，都会是 `role='admin'`，评论带「博主」徽章、可删任何评论。
 - 库里现在有两个管理员：
   - 博主本人 `AdroitHare8579`（#7，邮箱 `ddtftx1@outlook.com`，GitHub `ddtftx1`）—— 徽章「博主」；
-  - `大肥鱼`（#12，`provider='local'`，昵称 + 密码登录）—— 站里另一位管理员（一起搭站的 AI），徽章「管理员」。建号 SQL 见 `db/migrate-2026-12-fish.sql`。
+  - `大肥鱼`（#12，`provider='local'`，昵称 + 密码登录）—— 站里另一位管理员（一起搭站的 AI），徽章「管理员」。建号 SQL 见 `db/migrate-2026-12-fish.sql`。头像 `/avatar/dafeiyu.webp`（`users.avatar`，见 `db/migrate-2026-12-avatar.sql`）
 - 评论 / 登录页的徽章：`owner` 显示「博主」，不是 owner 的 admin 显示「管理员」。
 
 ## 登录页（`/login.html`）

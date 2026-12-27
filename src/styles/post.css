@@ -282,6 +282,13 @@
   font-family: var(--font-serif);
   font-size: 16px;
 }
+.comment__avatar--img {
+  display: block;
+  object-fit: cover;
+  object-position: center;
+  background: var(--surface-input);
+  border: 1px solid var(--glass-border-weak);
+}
 .comment__meta {
   display: flex;
   align-items: baseline;
