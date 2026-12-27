@@ -20,6 +20,17 @@ interface AdminPost {
   updatedAt?: string;
 }
 
+interface AdminUser {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  provider: string;
+  createdAt: string;
+  comments: number;
+  owner: boolean;
+}
+
 interface Draft {
   oldSlug: string;
   slug: string;
@@ -56,6 +67,9 @@ export function mountAdmin(): void {
   let list: AdminPost[] = [];
   let view: "list" | "edit" = "list";
   let draft: Draft | null = null;
+  let tab: "posts" | "users" = "posts";
+  let users: AdminUser[] = [];
+  let usersLoaded = false;
 
   function setNotice(text: string, kind: "error" | "ok" | "" = "error"): void {
     notice = text;
@@ -165,7 +179,7 @@ export function mountAdmin(): void {
     }
   }
 
-  function listHtml(): string {
+  function postsListHtml(): string {
     const rows = list
       .map((p) => {
         const tags = p.tags.length ? ` · ${p.tags.map((t) => `#${escapeHtml(t)}`).join(" ")}` : "";
@@ -195,6 +209,44 @@ export function mountAdmin(): void {
       </div>
       ${list.length ? `<ol class="admin__list">${rows}</ol>` : `<p class="admin__empty">后台还没有文章，点「新建文章」写第一篇。</p>`}
       ${staticNote}`;
+  }
+
+  function tabsHtml(): string {
+    return `<div class="admin__tabs" role="tablist" aria-label="后台分区">
+        <button class="admin__tab${tab === "posts" ? " is-on" : ""}" type="button" role="tab" aria-selected="${tab === "posts"}" data-action="tab" data-tab="posts">文章${list.length ? ` · ${list.length}` : ""}</button>
+        <button class="admin__tab${tab === "users" ? " is-on" : ""}" type="button" role="tab" aria-selected="${tab === "users"}" data-action="tab" data-tab="users">账号${usersLoaded ? ` · ${users.length}` : ""}</button>
+      </div>`;
+  }
+
+  function usersHtml(): string {
+    if (!usersLoaded) return `<p class="admin__empty">正在加载账号…</p>`;
+    if (!users.length) return `<p class="admin__empty">还没有账号。</p>`;
+    const rows = users
+      .map((u) => {
+        const badge = u.role === "admin" ? (u.owner ? "博主" : "管理员") : "读者";
+        const locked = u.owner || (user !== null && user.id === u.id);
+        return `<li class="admin__user">
+          <div class="admin__user-main">
+            <p class="admin__user-name">${escapeHtml(u.name)}<span class="admin__badge">${badge}</span></p>
+            <p class="admin__user-meta">#${u.id} · ${escapeHtml(u.email || "未绑定邮箱")} · ${escapeHtml(u.provider)} · ${escapeHtml((u.createdAt || "").slice(0, 10))}</p>
+            <p class="admin__user-meta">评论 ${u.comments} 条</p>
+          </div>
+          <div class="admin__item-actions">
+            <button class="admin__btn admin__btn--small" type="button" data-action="user-role" data-id="${u.id}" data-role="${u.role === "admin" ? "reader" : "admin"}"${locked ? " disabled" : ""}>${u.role === "admin" ? "设为读者" : "设为管理员"}</button>
+            <button class="admin__btn admin__btn--small admin__btn--danger" type="button" data-action="user-delete" data-id="${u.id}" data-name="${escapeHtml(u.name)}"${locked ? " disabled" : ""}>删除</button>
+          </div>
+        </li>`;
+      })
+      .join("");
+    return `<div class="admin__bar">
+        <p class="admin__count">共 ${users.length} 个账号</p>
+      </div>
+      <ol class="admin__users">${rows}</ol>
+      <p class="admin__note">「博主」是识别管理员用的一号（ADMIN_EMAIL / ADMIN_NAME / ADMIN_GITHUB），不能降级或删除；自己也不能改自己 / 删自己。删除账号会连带清掉它的登录会话，它的评论会被隐藏（不删内容行）。</p>`;
+  }
+
+  function listHtml(): string {
+    return `${tabsHtml()}${tab === "posts" ? postsListHtml() : usersHtml()}`;
   }
 
   function editorHtml(d: Draft): string {
@@ -281,6 +333,17 @@ export function mountAdmin(): void {
       list = Array.isArray(data.posts) ? (data.posts as AdminPost[]) : [];
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "文章列表加载失败");
+    }
+  }
+
+  async function loadUsers(): Promise<void> {
+    try {
+      const data = await api("/api/users");
+      users = Array.isArray(data.users) ? (data.users as AdminUser[]) : [];
+      usersLoaded = true;
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "账号列表加载失败");
+      usersLoaded = true;
     }
   }
 
@@ -372,6 +435,59 @@ export function mountAdmin(): void {
     if (!btn) return;
     const action = btn.dataset.action;
     const slug = btn.dataset.slug || "";
+
+    if (action === "tab") {
+      const nextTab = btn.dataset.tab === "users" ? "users" : "posts";
+      if (tab === nextTab && view === "list") return;
+      tab = nextTab;
+      view = "list";
+      draft = null;
+      setNotice("");
+      render();
+      if (tab === "users" && !usersLoaded) void loadUsers().then(() => render());
+      return;
+    }
+
+    if (action === "user-role") {
+      const id = Number(btn.dataset.id);
+      const role = btn.dataset.role === "admin" ? "admin" : "reader";
+      if (!id || busy) return;
+      busy = true;
+      void api("/api/users", { method: "POST", body: JSON.stringify({ id, role }) })
+        .then(() => {
+          setNotice(role === "admin" ? "已经设为管理员。" : "已经设为读者。", "ok");
+          return loadUsers();
+        })
+        .catch((err: unknown) => {
+          setNotice(err instanceof Error ? err.message : "改角色失败");
+        })
+        .finally(() => {
+          busy = false;
+          render();
+        });
+      return;
+    }
+
+    if (action === "user-delete") {
+      const id = Number(btn.dataset.id);
+      const name = btn.dataset.name || "";
+      if (!id || busy) return;
+      if (!window.confirm(`删掉账号「${name}」？它的登录会话也会一起清掉。`)) return;
+      busy = true;
+      void api(`/api/users?id=${id}`, { method: "DELETE" })
+        .then(() => {
+          setNotice(`「${name}」删掉了。`, "ok");
+          return loadUsers();
+        })
+        .catch((err: unknown) => {
+          setNotice(err instanceof Error ? err.message : "删除失败");
+        })
+        .finally(() => {
+          busy = false;
+          render();
+        });
+      return;
+    }
 
     if (action === "new") {
       draft = emptyDraft();

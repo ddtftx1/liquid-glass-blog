@@ -20,6 +20,73 @@ function navLink(href: string, label: string, key: string): string {
   return `<a class="sidebar__link" href="${href}" data-nav="${key}">${label}</a>`;
 }
 
+/* ── 刊头（参照 upxuu.com 的 banner）：站名 + 打字机，大部分页面顶栏下都有 ── */
+const MASTHEAD_SKIP: PageKey[] = ["login", "admin", "notfound"];
+const MASTHEAD_LINES = ["I am AdroitHare8579", "DeepSleep", "I am 蓝色大肥鱼"];
+
+function initTypewriter(el: HTMLElement | null): void {
+  if (!el) return;
+  let reduced = false;
+  try {
+    reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    /* ignore */
+  }
+  if (reduced) {
+    el.textContent = MASTHEAD_LINES[0];
+    return;
+  }
+  let ti = 0;
+  let i = 0;
+  let dir: 1 | -1 = 1;
+  const tick = (): void => {
+    const text = MASTHEAD_LINES[ti];
+    if (dir > 0) {
+      i++;
+      el.textContent = text.slice(0, i);
+      if (i >= text.length) {
+        dir = -1;
+        window.setTimeout(tick, 2200);
+        return;
+      }
+      window.setTimeout(tick, 80);
+    } else {
+      i--;
+      el.textContent = text.slice(0, i);
+      if (i <= 0) {
+        dir = 1;
+        ti = (ti + 1) % MASTHEAD_LINES.length;
+        window.setTimeout(tick, 350);
+        return;
+      }
+      window.setTimeout(tick, 40);
+    }
+  };
+  el.textContent = "";
+  window.setTimeout(tick, 500);
+}
+
+function initMasthead(page: PageKey): void {
+  if (MASTHEAD_SKIP.includes(page)) return;
+  if (document.querySelector(".masthead")) return;
+  const main = document.querySelector("main");
+  if (!main || !main.parentNode) return;
+
+  const sec = document.createElement("section");
+  sec.className = "masthead";
+  sec.setAttribute("aria-label", "刊头");
+  sec.innerHTML = `
+    <div class="masthead__inner panel panel--strong panel--panel" data-panel>
+      <p class="masthead__kicker">一个人的书房</p>
+      <p class="masthead__title">拾遗笺</p>
+      <p class="masthead__type" aria-label="${MASTHEAD_LINES.join(" / ")}">
+        <span class="masthead__typed" data-typewriter aria-hidden="true">${MASTHEAD_LINES[0]}</span><span class="masthead__caret" aria-hidden="true"></span>
+      </p>
+    </div>`;
+  main.parentNode.insertBefore(sec, main);
+  initTypewriter(sec.querySelector<HTMLElement>("[data-typewriter]"));
+}
+
 /** 侧边栏：所有页面入口 + 换壁纸 / 账户 / 后台（窄屏不再挤顶栏和页脚） */
 function initSidebar(page: PageKey): void {
   if (document.getElementById("sidebar")) return;
@@ -110,8 +177,10 @@ function initSidebar(page: PageKey): void {
 
 /** 所有页面共用的外壳小逻辑：导航高亮、侧边栏、dock 的「评」显隐、锁越界回弹 */
 export function initShell(page: PageKey): void {
+  document.body.dataset.page = page;
   lockOverscroll();
   initSidebar(page);
+  initMasthead(page);
 
   const navKey = page === "post" || page === "notfound" ? "home" : page;
   document.querySelectorAll<HTMLAnchorElement>('.nav__links a[data-nav]').forEach((a) => {

@@ -366,23 +366,42 @@ dialog.wallpaper-sheet[open] { animation: wps-in .24s var(--ease-out); }
   background: rgba(6, 8, 12, .88);
 }
 .wpview[hidden] { display: none; }
-.wpview__img { max-width: 100%; max-height: 82vh; object-fit: contain; }
-.wpview__meta {
+.wpview__img { max-width: 100%; max-height: 78vh; object-fit: contain; }
+.wpview__foot {
   position: absolute;
-  left: var(--s-4);
-  bottom: var(--s-4);
-  display: flex;
-  gap: var(--s-3);
-  color: rgba(245, 242, 234, .55);
-  font-size: var(--fs-caption);
-}
-.wpview__bar {
-  position: absolute;
-  right: var(--s-4);
-  bottom: var(--s-4);
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, rgba(6, 8, 12, .72), transparent);
+}
+.wpview__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+  margin: 0;
+  min-width: 0;
+  color: rgba(245, 242, 234, .62);
+  font-size: var(--fs-caption);
+  line-height: 1.5;
+}
+.wpview__bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--s-2);
+  margin-left: auto;
+}
+@media (max-width: 640px) {
+  .wpview__foot { padding: var(--s-3); }
+  .wpview__bar { width: 100%; margin-left: 0; justify-content: flex-start; }
+  .wpview__btn { padding: 5px 11px; font-size: var(--fs-caption); }
 }
 .wpview__btn {
   padding: 6px 14px;
@@ -1039,3 +1058,82 @@ dialog.search-panel::backdrop { background: rgba(6, 8, 12, .5); }
 .about__rules li + li { margin-top: var(--s-2); }
 .about__rules strong { color: var(--text-1); font-weight: 500; }
 .about__meta--tight { margin-top: var(--s-3); padding-top: var(--s-3); }
+
+/* ── 刊头（masthead）：顶栏下方，站名 + 打字机（参照 upxuu.com） ── */
+.masthead {
+  position: relative;
+  z-index: var(--z-content);
+  width: min(760px, calc(100% - 32px));
+  margin: 0 auto var(--s-5);
+}
+.masthead__inner {
+  padding: var(--s-6) var(--s-5);
+  text-align: center;
+}
+.masthead__kicker {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-caption);
+  letter-spacing: .32em;
+  text-indent: .32em;
+  color: var(--text-3);
+}
+.masthead__title {
+  margin: var(--s-2) 0 var(--s-3);
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 8vw, 3.1rem);
+  letter-spacing: .22em;
+  text-indent: .22em;
+  line-height: 1.15;
+  color: var(--text-1);
+}
+.masthead__type {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5em;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  letter-spacing: .02em;
+  color: var(--text-2);
+}
+.masthead__caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 3px;
+  background: var(--accent);
+  animation: masthead-caret 1s steps(1) infinite;
+}
+@keyframes masthead-caret { 50% { opacity: 0; } }
+@media (min-width: 1024px) {
+  body[data-page="home"] .masthead { width: min(1048px, calc(100% - 32px)); }
+}
+@media (max-width: 640px) {
+  .masthead__inner { padding: var(--s-5) var(--s-4); }
+}
+
+/* ── 滚动驱动入场（rv-*，照着 upxuu.com 的 data-reveal / data-reveal-card） ── */
+html.rv-ready [data-reveal]:not(.rv-in) { opacity: 0; filter: blur(3px); transform: translateY(12px); }
+html.rv-ready [data-reveal-card]:not(.rv-in) { opacity: 0; transform: translateY(25px) scale(.96); }
+html.rv-ready [data-reveal].rv-in,
+html.rv-ready [data-reveal-card].rv-in { opacity: 1; filter: none; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  html.rv-ready [data-reveal]:not(.rv-in),
+  html.rv-ready [data-reveal-card]:not(.rv-in) { opacity: 1; filter: none; transform: none; }
+}
+
+/* ── 窄屏防溢出（统计页的日历/折线不能把整页撑成桌面宽度） ── */
+.main > * { min-width: 0; }
+.heatmap-wrap,
+.chart,
+.stats-block { max-width: 100%; min-width: 0; }
+@media (max-width: 767px) {
+  .page { padding: var(--s-5); }
+}
+@media (max-width: 640px) {
+  .page { padding: var(--s-4) var(--s-4) var(--s-5); }
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
+  .stats-grid dd { font-size: 24px; }
+  .page__head h1 { font-size: clamp(1.7rem, 9vw, 2.4rem); }
+}

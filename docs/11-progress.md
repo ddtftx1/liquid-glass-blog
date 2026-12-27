@@ -1,0 +1,50 @@
+# 11 · 进度总览（截至 2026-12-27）
+
+> 当初按 01–10 写了 10 篇设计规格 + README。现在做到哪了？这一页就是对照表。
+
+## 文档对照
+
+| 文档 | 状态 | 备注 |
+| --- | --- | --- |
+| 01 架构 / 文件树 / 构建 | ✅ 完成 | Vite + 原生 TS + Cloudflare Pages Functions + D1；Artalk 已退役（04 留档） |
+| 02 Design Token | ✅ 完成 | 深浅两套、玻璃、字阶、圆角、Anti-PPT |
+| 03 三层 UI / DOM 面板 | ✅ 完成 | 本轮新增侧边栏抽屉、刊头、滚动入场 |
+| 04 Artalk | 🗄 已被取代 | 评论改 Functions + D1（见 09），04 只当历史参考 |
+| 05 壁纸 adapter | ✅ 完成 | 多源代理 + 设置抽屉 + 只看壁纸查看器（本轮修了叠加问题） |
+| 06 部署 | ✅ 完成（改走 Pages） | 域名 mydesktop2026 / mydesktop2025 / admin 子域；D1 `blog-comments` |
+| 07 Anti-PPT | ✅ 执行中 | 新东西都先对一遍黑白清单 |
+| 08 功能合并（upxuu / moying） | ✅ 第一、二轮全落地 | 待做 3 项：Umami 站点、朋友圈实时刷新、文章阅读量（阅读量后来已做 `/api/views`） |
+| 09 账号与评论区 | ✅ 完成 | 邮箱验证码 / 密码 / GitHub 设备码 / Google 可配 / 评论 / 留言板 / 登录页 |
+| 10 后台 | ✅ 完成 | posts + media（封面上传）+ users（账号管理）+ admin 子域门禁 |
+| README | ✅ 跟着改 | 迁移 SQL、变量、上线地址 |
+
+## 已经做完的
+
+- **页面**：首页 / 文章 / 归档 / 标签 / 说说 / 友链 / 朋友圈 / 音乐 / 统计 / 留言 / 关于 / 登录 / 后台 / 404
+- **视觉与交互**：深浅主题、命令面板搜索、TOC、阅读进度条、图片灯箱、代码块复制、壁纸多源与设置、彩蛋
+- **账号**：邮箱验证码、密码、GitHub 设备码登录、Google OAuth（待配 key）、绑定邮箱 / 设密码、评论 / 留言板
+- **管理员**：`AdroitHare8579`（GitHub ddtftx1 / 邮箱 ddtftx1@outlook.com 识别）
+- **后台**（`admin.mydesktop2026.dpdns.org`，边缘只放管理员）：文章 CRUD、封面上传（D1 media）、账号管理（角色 / 删除）
+- **跨域名登录同步**：mydesktop2025 ↔ mydesktop2026（一次性票据 `sso_tickets`），admin 子域靠根域 cookie 共享
+- **改名**：拾遗笺（全站、favicon、封面印章、feed、邮件文案）
+- **UI 增补（本轮）**：顶栏下刊头 + 打字机（`I am AdroitHare8579` / `DeepSleep` / `I am 蓝色大肥鱼`）、滚动入场动画（[data-reveal] / [data-reveal-card]）
+- **数据库**：users / sessions / email_codes / comments / views / posts / media / sso_tickets
+
+## 仍挂着的 / 已知限制
+
+- **邮箱验证码发不出去**：Cloudflare Email Sending 的发信前垃圾检查命中 Spamhaus DBL（`dpdns.org` 整段被列 phish + botnet C&C，子域也命中），3 封全 `deliveryFailed`。Resend 用户反馈也不认。现在先用 GitHub 设备码登录；要修得换一家发信服务
+- **Google OAuth**：代码在，缺 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
+- **Umami**：入口预留（`VITE_UMAMI_WEBSITE_ID`），还没建站点
+- **朋友圈**：构建时抓一次，非实时
+- **sitemap.xml / feed.xml**：构建期生成，不含后台文章
+- **后台账号管理**：删除账号是「清会话 + 隐藏评论」（内容行留在库里）
+- **图片**：封面存 D1（免费库 500MB），图多了要换 R2 / 图床
+
+## 改动轮次（方便回溯）
+
+1. 第一/二轮合并（08）：主题、搜索、TOC、灯箱、壁纸设置、统计、朋友圈、音乐、开往、彩蛋
+2. 账号体系：邮箱验证码、密码、GitHub 设备码、Google OAuth、独立登录页、评论登录
+3. 改名拾遗笺 + 侧边栏导航 + 壁纸抽屉 + 网页后台 + 关于页改用 GitHub 自述
+4. 后台独立子域 admin.* + 边缘门禁 + 邮件 DBL 排查
+5. 封面图上传（/api/media + media 表）
+6. 跨域名 SSO、刊头打字机、滚动入场、统计页窄屏、壁纸「只看壁纸」修复、后台账号管理（本轮）

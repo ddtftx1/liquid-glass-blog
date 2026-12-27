@@ -1,4 +1,5 @@
 import { initShell, type PageKey } from "./shell";
+import { initReveal } from "./reveal";
 import { initTheme } from "./theme";
 import { initSearch } from "./search";
 import { initFooterStats } from "./site-stats";
@@ -12,6 +13,7 @@ import { initEasterEgg } from "./egg";
 export function initCommon(page: PageKey): void {
   initTheme();
   initShell(page);
+  initReveal();
   initSearch();
   initAnalytics();
   initWallpaperPrefs();

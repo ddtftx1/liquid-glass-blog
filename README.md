@@ -9,12 +9,14 @@
 
 - **多页入口**：`index.html` / `post.html?slug=xxx` / `archive.html` / `tags.html` / `talks.html` / `friends.html` / `moments.html` / `music.html` / `stats.html` / `guestbook.html` / `login.html` / `admin.html` / `about.html` / `404.html`，纯静态托管零配置
 - **导航**：顶栏只留「说说 / 关于」+ 主题切换 + 侧边栏按钮（窄屏不再挤压）；侧边栏抽屉收拢全部页面入口（文章 / 归档 / 标签 / 说说 / 友链 / 关于）、更多（订阅 / 朋友圈 / 音乐 / 统计 / 留言 / 开往）和功能（换壁纸 / 登录 / 账号 / 后台）；页脚只留站名一行
-- **后台 `/admin`（独立子域 `admin.mydesktop2026.dpdns.org`）**：只有博主能进——`functions/_middleware.ts` 在边缘校验登录态，没登录跳 `/login`，非管理员直接 403「这里只有博主能进」；主站 `/admin`、`/admin.html` 都 302 到子域。写文章、改文章（标题、slug、日期、摘要、标签、封面、草稿、Markdown 正文）、删文章，存 D1 `posts` 表，保存后首页 / 归档 / 标签 / 文章页马上能看到（`functions/api/posts.ts` + `src/lib/dynamic-posts.ts`）。封面图可以直接上传（编辑器里选图 → 浏览器裁成 1200×630 JPEG → `POST /api/media` 存 D1 `media` 表 → `GET /api/media?id=…`）
+- **刊头与动效**：大多数页面顶栏下有刊头（站名「拾遗笺」+ 打字机循环 `I am AdroitHare8579` / `DeepSleep` / `I am 蓝色大肥鱼`，`src/lib/shell.ts`）；滚动入场动画照 upxuu.com（`src/lib/reveal.ts`：`[data-reveal]` 文字块模糊上移、`[data-reveal-card]` 卡片弹性入场，只动 opacity/transform/filter，不动布局）
+- **后台 `/admin`（独立子域 `admin.mydesktop2026.dpdns.org`）**：只有博主能进——`functions/_middleware.ts` 在边缘校验登录态，没登录跳 `/login`，非管理员直接 403「这里只有博主能进」；主站 `/admin`、`/admin.html` 都 302 到子域。写文章、改文章（标题、slug、日期、摘要、标签、封面、草稿、Markdown 正文）、删文章，存 D1 `posts` 表，保存后首页 / 归档 / 标签 / 文章页马上能看到（`functions/api/posts.ts` + `src/lib/dynamic-posts.ts`）。封面图可以直接上传（编辑器里选图 → 浏览器裁成 1200×630 JPEG → `POST /api/media` 存 D1 `media` 表 → `GET /api/media?id=…`）。后台还有「账号」分区：列出所有账号（邮箱 / 来源 / 角色 / 评论数），可改角色、删账号（`/api/users`；博主和自己不能动）
 - **阅读体验**：深浅色双主题（首次跟随系统、切换后记住）、命令面板搜索（Ctrl/⌘+K 或 `/`）、本页目录、阅读进度条、图片灯箱、代码块复制
 - **其它页面**：归档（按年）、标签、说说（`content/talks.json`）、友链（`content/friends.json`）、朋友圈（友链 RSS 近 15 天聚合）、音乐（`content/music.json` 静态歌单）、统计（建站统计 / 创作日历热力图 / 字数增长 / 提交折线图 / 服务状态）；文章页显示阅读量与 git 修改次数；页脚累计字数（见 `docs/08-merge-plan.md`）
 - **文章封面**：构建时按标题 / 标签自动生成 1200×630 SVG（`public/covers/<slug>.svg`，雨 / 茶 / 书 / 鲸 图案 + 拾遗笺印章 + 「文 / ddtftx1」），front-matter 写 `cover:` 可换成自己的图
 - **账号与评论区**：Cloudflare Pages Functions + D1（`functions/api/*`）：邮箱验证码注册 / 登录（6 位码、10 分钟有效、60 秒重发冷却）、密码登录、GitHub 设备码登录、可配置的 Google OAuth；**登录后才能评论**（2–1000 字、10 秒冷却、一层回复、本人 / 博主可删）；留言板复用同一套。独立登录页 `/login`（`?next=` 登录后跳回），第三方登录后提示绑定邮箱与设置密码
 - **管理员（博主）**：账号名 `AdroitHare8579`；按 `ADMIN_NAME`（AdroitHare8579）/ `ADMIN_EMAIL`（ddtftx1@outlook.com）/ `ADMIN_GITHUB`（ddtftx1）识别，评论带「博主」徽章、可删任何评论，能进 `/admin` 后台
+- **跨域名登录同步**：`mydesktop2025.dpdns.org` ↔ `mydesktop2026.dpdns.org` 登录一次两边都认（`sso_tickets` 一次性票据，`POST /api/auth {action:"sso-ticket"}` + `GET /api/auth?action=sso-finish`；admin 子域靠根域 cookie）；cookie 的 `Domain` 按请求域名自动取 `*.dpdns.org` 根
 - **关于页**：内容同步自 GitHub 公开主页（`github.com/ddtftx1` 的 README：仓库、技术栈、工作方式、联系），只写公开信息
 - **Liquid Glass 三层 UI**：壁纸层 L3、离散玻璃面板 L2（每页 ≤ 6 桌面 / ≤ 4 移动）、内容层 L1；支持 `backdrop-filter` 降级与 `prefers-reduced-transparency`
 - **字体自托管**：Noto Serif / Sans SC 子集（`public/fonts/*.woff2`，约 0.6 MB + 0.8 MB），不依赖外网字体 CDN；缺字回退系统字体，文章用字变多时 `npm run fonts` 重新裁
@@ -92,6 +94,7 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 │  ├─ comments.ts       评论与留言（GET/POST/DELETE）
 │  ├─ posts.ts          后台文章 CRUD（D1 posts 表，写操作仅管理员）
 │  ├─ media.ts          封面图上传 / 读取（D1 media 表，POST / DELETE 仅管理员）
+│  ├─ users.ts          后台账号管理（列表 / 改角色 / 删除，仅管理员）
 │  ├─ views.ts          阅读量
 │  └─ wallpaper.ts      壁纸 Function 入口 → 调 api/wallpaper.ts
 ├─ api/wallpaper.ts       壁纸多源代理（Vercel / Cloudflare Pages 共用）
@@ -99,6 +102,7 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 ├─ db/migrate-2026-12-email.sql   老库升级 SQL（users 加邮箱列 + email_codes）
 ├─ db/migrate-2026-12-posts.sql   老库升级 SQL（posts 表）
 ├─ db/migrate-2026-12-media.sql   老库升级 SQL（media 表，封面图）
+├─ db/migrate-2026-12-sso.sql     老库升级 SQL（sso_tickets 表，跨域名登录）
 ├─ wrangler.toml           Pages 配置：D1 绑定 + [vars]
 ├─ content/posts/*.md                   文章源文件
 ├─ content/{talks,friends,music}.json   说说 / 友链 / 歌单
@@ -126,7 +130,7 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 │  ├─ lib/wallpaper/prefs.ts            壁纸体验项偏好
 │  └─ styles/{fonts,tokens,base,wallpaper,glass,layout,post,login,admin,artalk-override}.css
 ├─ artalk/{.env.example,docker-compose.yml}   旧的 Artalk 配置（已不用，留作参考）
-├─ docs/                                 设计规格（01~10）
+├─ docs/                                 设计规格（01~10）+ 11-progress.md（进度总览）
 └─ vercel.json
 ```
 
@@ -197,6 +201,7 @@ npx wrangler pages deploy dist --project-name 1 --branch main   # 需要 CLOUDFL
   npx wrangler d1 execute blog-comments --remote --file=db/migrate-2026-12-email.sql  # 老库升级（只跑一次）
   npx wrangler d1 execute blog-comments --remote --file=db/migrate-2026-12-posts.sql  # 老库升级（只跑一次，posts 表）
   npx wrangler d1 execute blog-comments --remote --file=db/migrate-2026-12-media.sql  # 老库升级（只跑一次，media 表）
+  npx wrangler d1 execute blog-comments --remote --file=db/migrate-2026-12-sso.sql  # 老库升级（只跑一次，sso_tickets 表）
   printf '%s' "$CLOUDFLARE_API_TOKEN" | npx wrangler pages secret put CLOUDFLARE_API_TOKEN --project-name 1
   ```
 - 缓存 / 安全头：`public/_headers`（构建后落在 `dist/_headers`）
@@ -236,6 +241,7 @@ npx wrangler pages deploy dist --project-name 1 --branch main   # 需要 CLOUDFL
 | [docs/08-merge-plan.md](docs/08-merge-plan.md) | 功能合并方案（参照 upxuu / moyingyilang） |
 | [docs/09-accounts.md](docs/09-accounts.md) | 账号与评论区：接口、数据表、第三方登录、管理员、发信 |
 | [docs/10-admin.md](docs/10-admin.md) | 后台 `/admin`：posts 表、`/api/posts` 接口、网页写文章 |
+| [docs/11-progress.md](docs/11-progress.md) | 进度总览：10 篇文档对照、做完的 / 还挂着的 |
 
 ## 维护
 

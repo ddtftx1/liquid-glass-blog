@@ -99,6 +99,17 @@ CREATE TABLE media (
   - 保存 → `POST /api/posts` → 回列表并提示；删除 → `DELETE /api/posts?slug=`
 - 入口：侧边栏「功能 · 后台」（管理员才显示）、`/login` 账号面板「后台」按钮——都写 `/admin.html`，中间件 302 到 admin 子域
 
+## 账号管理（`/api/users`，后台「账号」分区）
+
+| 方法 | 请求 | 说明 |
+| --- | --- | --- |
+| GET | `/api/users` | 全部账号：`id / name / email / role / provider / createdAt / comments / owner`（仅管理员） |
+| POST | `{ id, role }` | 改角色（`admin` / `reader`）；不能改自己；博主（owner）不能降级 |
+| DELETE | `?id=xxx` | 删账号：清 sessions + 评论软删（`deleted=1`）+ 删 users 行；不能删自己 / 博主 |
+
+- 后台顶部「文章 / 账号」两个 tab（`data-action="tab"`）；账号列表显示「博主 / 管理员 / 读者」徽章、邮箱、来源、注册日期、评论数
+- 前端不给改自己 / 博主的按钮（disabled），服务端也再校验一遍
+
 ## 限制
 
 - `sitemap.xml` / `feed.xml` 仍是构建期生成的静态文件，不含后台文章（要进 feed/sitemap 就把文章写成 `content/posts/*.md` 再 `npm run publish`）

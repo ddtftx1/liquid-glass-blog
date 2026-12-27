@@ -57,6 +57,16 @@
 - ⚠️ **dpdns.org 在 Spamhaus DBL 里，Cloudflare Email Sending 会拒发**（2026-12 实测）：发信接口照样回 `queued`，但投递失败，GraphQL `emailSendingAdaptiveGroups` 里 `status: deliveryFailed`、`errorCause: block_dbl_spamhaus`（`dpdns.org` / `mydesktop2026.dpdns.org` 的 DBL 查询返回 `127.0.1.4` phish、`127.0.1.6` botnet C&C；子域同样命中）。要真发出去：配 `RESEND_API_KEY` 走 Resend（免费 3000 封/月，需在 Resend 验证发信域名——在 Cloudflare DNS 里加它的 SPF/DKIM 记录），或先用 GitHub 设备码登录兜底。
 - 验证码邮件：`拾遗笺 · 邮箱验证码 xxxxxx`，10 分钟有效。
 
+## 跨域名登录同步（mydesktop2025 ↔ mydesktop2026）
+
+- 同项目两个域名各自有 cookie；登录成功后前端 `src/lib/login.ts` 的 `syncOtherDomain()` 会：
+  1. `POST /api/auth { action: "sso-ticket" }`（带当前 cookie）→ 拿到一次性票据（`sso_tickets` 表，2 分钟过期）
+  2. 跳到 `https://<另一个域名>/api/auth?action=sso-finish&ticket=…&next=https://<当前域名>/…`
+  3. 那个域名校验票据（未用、未过期）→ `createSession` + 写本地 cookie（`Domain=<它的根域>`）→ 302 回 `next`
+- `sso-finish` 的 `next` 只放行白名单域名（`mydesktop2026.dpdns.org` / `mydesktop2025.dpdns.org` 及其子域），防开放跳转
+- admin 子域天然共享：`sessionCookie()` 依请求 host 取 `*.dpdns.org` 根域（`admin.mydesktop2026…` → `Domain=mydesktop2026.dpdns.org`）
+- `sso_tickets` 建表：`npx wrangler d1 execute blog-comments --remote --file=db/migrate-2026-12-sso.sql`
+
 ## 环境变量（wrangler.toml `[vars]` 与 Pages secrets）
 
 - vars：`SITE_URL`、`ADMIN_HOST`、`ADMIN_NAME`、`ADMIN_EMAIL`、`ADMIN_GITHUB`、`CF_ACCOUNT_ID`、`MAIL_FROM`、`GITHUB_CLIENT_ID`

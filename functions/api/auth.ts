@@ -9,6 +9,8 @@
  * POST { action: "logout" }
  * POST { action: "github-start" }                 → { deviceCode, userCode, verificationUri, interval }
  * POST { action: "github-poll", deviceCode }      → { pending } | { user }
+ * POST { action: "sso-ticket" }                   → { ticket }（已登录；给另一个域名换登录态，2 分钟一次性）
+ * GET  ?action=sso-finish&ticket=…&next=…         → 在另一个域名落下 session cookie 再 302 回 next
  * GET  ?action=google&next=/post?slug=xxx         → 302 到 Google
  * GET  ?action=google-callback&code=…&state=…     → 302 回站内
  * GET  （无 action）→ { ok, user, providers: { github, google, mail } }
@@ -641,6 +643,55 @@ function redirectWithCookies(location: string, cookies: string[]): Response {
   return res;
 }
 
+/** 同站多个域名（mydesktop2026 / mydesktop2025 + 它们的子域）之间同步登录态用的白名单 */
+const SSO_HOSTS = ["mydesktop2026.dpdns.org", "mydesktop2025.dpdns.org"];
+
+function ssoHostAllowed(hostname: string): boolean {
+  return SSO_HOSTS.some((d) => hostname === d || hostname.endsWith(`.${d}`));
+}
+
+/** 已登录时发一张一次性票据，前端拿它去另一个域名换取 session cookie */
+async function issueSsoTicket(request: Request, env: CommentEnv): Promise<Response> {
+  const user = await currentUser(request, env.DB);
+  if (!user) return jsonError("先登录", 401);
+  const ticket = randomHex(16);
+  const now = Date.now();
+  await env.DB
+    .prepare("INSERT INTO sso_tickets (ticket, user_id, expires_at, used, created_at) VALUES (?, ?, ?, 0, ?)")
+    .bind(ticket, user.id, now + 120_000, new Date(now).toISOString())
+    .run();
+  return json({ ok: true, ticket });
+}
+
+/** 用票据在「当前这个域名」建 session 并跳回 next（只允许同站白名单域名） */
+async function finishSso(request: Request, env: CommentEnv): Promise<Response> {
+  const url = new URL(request.url);
+  const ticket = url.searchParams.get("ticket") || "";
+  const nextRaw = url.searchParams.get("next") || "";
+  const site = new URL(siteOrigin(env, request));
+  let dest = `${site.origin}/`;
+  try {
+    const u = new URL(nextRaw, site);
+    if (u.protocol === "https:" && ssoHostAllowed(u.hostname)) dest = u.toString();
+  } catch {
+    /* 用默认首页 */
+  }
+
+  const row = ticket
+    ? await env.DB
+        .prepare("SELECT ticket, user_id, expires_at, used FROM sso_tickets WHERE ticket = ?")
+        .bind(ticket)
+        .first<{ ticket: string; user_id: number; expires_at: number; used: number }>()
+    : null;
+
+  if (!row || Number(row.used) !== 0 || Number(row.expires_at) < Date.now()) {
+    return new Response(null, { status: 302, headers: { location: dest } });
+  }
+  await env.DB.prepare("UPDATE sso_tickets SET used = 1 WHERE ticket = ?").bind(ticket).run();
+  const { token, maxAge } = await createSession(env.DB, Number(row.user_id), request);
+  return redirectWithCookies(dest, [sessionCookie(token, maxAge, request)]);
+}
+
 export async function onRequestGet(context: Ctx): Promise<Response> {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -648,6 +699,7 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
 
   if (action === "google") return googleStart(request, env);
   if (action === "google-callback") return googleCallback(request, env);
+  if (action === "sso-finish") return finishSso(request, env);
 
   const user = await currentUser(request, env.DB);
   return json({
@@ -686,6 +738,7 @@ export async function onRequestPost(context: Ctx): Promise<Response> {
   if (action === "set-password") return setPassword(request, env, body);
   if (action === "github-start") return githubStart(env);
   if (action === "github-poll") return githubPoll(request, env, body);
+  if (action === "sso-ticket") return issueSsoTicket(request, env);
 
   return jsonError("未知操作");
 }

@@ -224,6 +224,33 @@ export function mountLogin(): void {
     return data;
   }
 
+  /** 2025 / 2026 两个域名之间同步登录态：拿一张一次性票去另一个域名换 cookie，再跳回来 */
+  async function syncOtherDomain(back: string): Promise<boolean> {
+    const hosts = ["mydesktop2026.dpdns.org", "mydesktop2025.dpdns.org"];
+    const host = window.location.hostname;
+    const mine = hosts.find((d) => host === d || host.endsWith(`.${d}`));
+    if (!mine) return false;
+    const peer = hosts.find((d) => d !== mine);
+    if (!peer) return false;
+    try {
+      const res = await api("/api/auth", { method: "POST", body: JSON.stringify({ action: "sso-ticket" }) });
+      const ticket = typeof res.ticket === "string" ? res.ticket : "";
+      if (!ticket) return false;
+      const backUrl = new URL(back, window.location.origin).href;
+      window.location.href = `https://${peer}/api/auth?action=sso-finish&ticket=${encodeURIComponent(ticket)}&next=${encodeURIComponent(backUrl)}`;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** 所有登录成功的地方都走这里：先同步另一个域名，再回到 next */
+  async function afterLogin(back: string): Promise<void> {
+    setNotice("登录成功，正在返回…", "ok");
+    const jumped = await syncOtherDomain(back);
+    if (!jumped) window.location.href = back;
+  }
+
   function startTick(): void {
     if (tick !== null) return;
     tick = window.setInterval(() => {
@@ -270,7 +297,12 @@ export function mountLogin(): void {
           gh = null;
           setNotice("已通过 GitHub 登录。", "ok");
           justThirdParty = true;
-          return refreshAuth();
+          const back = `${window.location.pathname}${window.location.search ? `${window.location.search}&` : "?"}welcome=1`;
+          void syncOtherDomain(back).then((jumped) => {
+            if (!jumped) return refreshAuth();
+            return undefined;
+          });
+          return undefined;
         })
         .catch((err: unknown) => {
           gh = null;
@@ -323,9 +355,8 @@ export function mountLogin(): void {
         method: "POST",
         body: JSON.stringify({ action: "verify", email: draft.email, code: draft.code, name: draft.name }),
       })
-        .then(() => {
-          setNotice("登录成功，正在返回…", "ok");
-          window.location.href = next;
+        .then(async () => {
+          await afterLogin(next);
         })
         .catch((err: unknown) => {
           setNotice(err instanceof Error ? err.message : "登录失败");
@@ -346,9 +377,8 @@ export function mountLogin(): void {
         : { action: "login", name: draft.account, password: draft.password };
       busy = true;
       void api("/api/auth", { method: "POST", body: JSON.stringify(body) })
-        .then(() => {
-          setNotice("登录成功，正在返回…", "ok");
-          window.location.href = next;
+        .then(async () => {
+          await afterLogin(next);
         })
         .catch((err: unknown) => {
           setNotice(err instanceof Error ? err.message : "登录失败");

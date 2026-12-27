@@ -53,12 +53,11 @@ export function getCookie(request: Request, name: string): string | null {
   return null;
 }
 
-/** 主域和 admin 子域共用登录态：在 mydesktop2026.dpdns.org 下发的 cookie 带上根域 Domain */
+/** 同一站点的主子域共用登录态：在 *.dpdns.org 下发的 cookie 带上对应的根域 Domain（如 mydesktop2026.dpdns.org / mydesktop2025.dpdns.org） */
 function cookieDomain(request: Request): string {
   const host = new URL(request.url).hostname;
-  if (host === "mydesktop2026.dpdns.org" || host.endsWith(".mydesktop2026.dpdns.org")) {
-    return "; Domain=mydesktop2026.dpdns.org";
-  }
+  const m = /(?:^|\.)([a-z0-9-]+\.dpdns\.org)$/.exec(host);
+  if (m) return `; Domain=${m[1]}`;
   return "";
 }
 

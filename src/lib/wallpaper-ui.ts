@@ -336,12 +336,14 @@ export function initWallpaperUi(): void {
   viewer.setAttribute("aria-label", "壁纸查看");
   viewer.innerHTML = `
     <img class="wpview__img" id="wp-viewer-img" alt="" decoding="async">
-    <p class="wpview__meta"><span id="wp-viewer-credit"></span><span class="wpview__size" id="wp-viewer-size"></span></p>
-    <div class="wpview__bar">
-      <button type="button" class="wpview__btn" data-wp-viewer-prev>上一张</button>
-      <button type="button" class="wpview__btn" data-wp-viewer-next>下一张</button>
-      <button type="button" class="wpview__btn wpview__btn--accent" data-wp-viewer-download>下载</button>
-      <button type="button" class="wpview__btn" data-wp-viewer-close>关闭</button>
+    <div class="wpview__foot">
+      <p class="wpview__meta"><span id="wp-viewer-credit"></span><span class="wpview__size" id="wp-viewer-size"></span></p>
+      <div class="wpview__bar">
+        <button type="button" class="wpview__btn" data-wp-viewer-prev>上一张</button>
+        <button type="button" class="wpview__btn" data-wp-viewer-next>下一张</button>
+        <button type="button" class="wpview__btn wpview__btn--accent" data-wp-viewer-download>下载</button>
+        <button type="button" class="wpview__btn" data-wp-viewer-close>关闭</button>
+      </div>
     </div>`;
   document.body.appendChild(viewer);
 
@@ -444,7 +446,10 @@ export function initWallpaperUi(): void {
   });
   nextBtn?.addEventListener("click", () => void next());
   allBtn?.addEventListener("click", () => void chooseAll());
-  viewBtn?.addEventListener("click", openViewer);
+  viewBtn?.addEventListener("click", () => {
+    closeSheet();
+    openViewer();
+  });
 
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) closeSheet();

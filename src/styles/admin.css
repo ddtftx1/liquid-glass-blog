@@ -70,6 +70,52 @@
 .admin__check { display: flex; align-items: center; gap: var(--s-2); color: var(--text-2); font-size: var(--fs-small); cursor: pointer; }
 .admin__check input { width: 16px; height: 16px; accent-color: var(--accent); }
 .admin__actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+/* 分区 tab：文章 / 账号 */
+.admin__tabs { display: flex; gap: var(--s-2); padding-bottom: var(--s-4); border-bottom: 1px solid var(--line-weak); }
+.admin__tab {
+  padding: 5px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+.admin__tab:hover { color: var(--text-1); }
+.admin__tab.is-on { color: var(--accent); border-color: var(--accent); background: var(--accent-weak); }
+
+/* 账号管理 */
+.admin__users { list-style: none; }
+.admin__user {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+  flex-wrap: wrap;
+  padding: var(--s-4) 0;
+  border-bottom: 1px solid var(--line-weak);
+}
+.admin__user-main { flex: 1 1 220px; min-width: 0; display: grid; gap: 3px; }
+.admin__user-name {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  font-family: var(--font-serif);
+  font-size: var(--fs-lead);
+  color: var(--text-1);
+}
+.admin__badge {
+  padding: 1px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  color: var(--text-2);
+}
+.admin__user-meta { margin: 0; font-family: var(--font-mono); font-size: var(--fs-caption); color: var(--text-3); word-break: break-all; }
+
 /* 封面图：预览 + 上传 */
 .admin__cover { display: flex; gap: var(--s-4); align-items: flex-start; }
 .admin__cover-preview {

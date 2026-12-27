@@ -81,3 +81,12 @@ CREATE TABLE IF NOT EXISTS media (
   data TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+
+-- 跨域名登录同步票据（mydesktop2025 ↔ mydesktop2026）
+CREATE TABLE IF NOT EXISTS sso_tickets (
+  ticket TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
