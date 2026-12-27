@@ -670,6 +670,7 @@ html.wpview-open { overflow: hidden; }
 .talk { padding: var(--s-5) 0; border-top: 1px solid var(--line-weak); }
 .talk:first-child { border-top: 0; padding-top: var(--s-4); }
 .talk__meta { color: var(--text-3); font-size: var(--fs-caption); letter-spacing: .04em; }
+.talk__who { color: var(--text-1); }
 .talk__body { margin-top: var(--s-2); color: var(--text-1); line-height: var(--lh-body); }
 .talk__body p + p { margin-top: var(--s-2); }
 .talk__body code { font-family: var(--font-mono); font-size: .9em; background: var(--surface-code); padding: 1px 5px; border-radius: 6px; }

@@ -374,7 +374,13 @@ async function buildTalks() {
       /<a href="(https?:\/\/[^"]+)"/g,
       '<a href="$1" target="_blank" rel="noopener noreferrer"',
     );
-    talks.push({ date: String(row.date ?? "").trim(), tags: toTags(row.tags), html, text });
+    talks.push({
+      date: String(row.date ?? "").trim(),
+      tags: toTags(row.tags),
+      html,
+      text,
+      author: String(row.author ?? "").trim().slice(0, 16),
+    });
   }
   talks.sort((a, b) => b.date.localeCompare(a.date));
   await writeFile(path.join(outDir, "talks.json"), `${JSON.stringify({ talks }, null, 2)}\n`, "utf8");

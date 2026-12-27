@@ -14,6 +14,8 @@ interface Talk {
   tags: string[];
   html: string;
   text: string;
+  /** 可选署名：不填就是博主本人；写「大肥鱼」就是它的号发的 */
+  author?: string;
 }
 
 const talks = (talksData as { talks?: Talk[] }).talks ?? [];
@@ -28,8 +30,9 @@ if (box) {
         const tags = talk.tags.length
           ? `<ul class="tags">${talk.tags.map((t) => `<li class="tag">${escapeHtml(t)}</li>`).join("")}</ul>`
           : "";
+        const who = talk.author ? `<span class="talk__who">${escapeHtml(talk.author)}</span> · ` : "";
         return `<li class="talk">
-          <p class="talk__meta"><time>${escapeHtml(talk.date)}</time>${tags ? ` · ${talk.tags.map((t) => "#" + escapeHtml(t)).join(" ")}` : ""}</p>
+          <p class="talk__meta">${who}<time>${escapeHtml(talk.date)}</time>${tags ? ` · ${talk.tags.map((t) => "#" + escapeHtml(t)).join(" ")}` : ""}</p>
           <div class="talk__body">${talk.html}</div>
         </li>`;
       })
