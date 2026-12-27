@@ -14,7 +14,7 @@
 | 06 部署 | ✅ 完成（改走 Pages） | 域名 mydesktop2026 / mydesktop2025 / admin 子域；D1 `blog-comments` |
 | 07 Anti-PPT | ✅ 执行中 | 新东西都先对一遍黑白清单 |
 | 08 功能合并（upxuu / moying） | ✅ 第一、二轮全落地 | 待做 3 项：Umami 站点、朋友圈实时刷新、文章阅读量（阅读量后来已做 `/api/views`） |
-| 09 账号与评论区 | ✅ 完成 | 邮箱验证码 / 密码 / GitHub 设备码 / Google 可配 / 评论 / 留言板 / 登录页 |
+| 09 账号与评论区 | ✅ 完成 | 邮箱验证码（只登录）/ 密码 / GitHub OAuth（设备码回退）/ Google 可配 / 评论 / 留言板 / 登录页 |
 | 10 后台 | ✅ 完成 | posts + media（封面上传）+ users（账号管理）+ admin 子域门禁 |
 | README | ✅ 跟着改 | 迁移 SQL、变量、上线地址 |
 
@@ -22,8 +22,8 @@
 
 - **页面**：首页 / 文章 / 归档 / 标签 / 说说 / 友链 / 朋友圈 / 音乐 / 统计 / 留言 / 关于 / 登录 / 后台 / 404
 - **视觉与交互**：深浅主题、命令面板搜索、TOC、阅读进度条、图片灯箱、代码块复制、壁纸多源与设置、彩蛋
-- **账号**：邮箱验证码、密码、GitHub 设备码登录、Google OAuth（待配 key）、绑定邮箱 / 设密码、评论 / 留言板
-- **管理员**：`AdroitHare8579`（GitHub ddtftx1 / 邮箱 ddtftx1@outlook.com 识别）
+- **账号**：邮箱验证码（已注册邮箱登录）、密码、GitHub OAuth（没配 secret 退回设备码）、Google OAuth（待配 key）、绑定邮箱 / 设密码、评论 / 留言板
+- **管理员**：`AdroitHare8579`（GitHub ddtftx1 / 邮箱 ddtftx1@outlook.com 识别，博主本人）；大肥鱼（#12，`provider='local'`，管理员）
 - **后台**（`admin.mydesktop2026.dpdns.org`，边缘只放管理员）：文章 CRUD、封面上传（D1 media）、账号管理（角色 / 删除）
 - **跨域名登录同步**：mydesktop2025 ↔ mydesktop2026（一次性票据 `sso_tickets`），admin 子域靠根域 cookie 共享
 - **改名**：拾遗笺（全站、favicon、封面印章、feed、邮件文案）
@@ -33,6 +33,7 @@
 ## 仍挂着的 / 已知限制
 
 - **邮箱验证码发不出去**：Cloudflare Email Sending 的发信前垃圾检查命中 Spamhaus DBL（`dpdns.org` 整段被列 phish + botnet C&C，子域也命中），3 封全 `deliveryFailed`。Resend 用户反馈也不认。现在先用 GitHub 设备码登录；要修得换一家发信服务
+- **GitHub OAuth 授权跳转**：代码在（`?action=github` → GitHub → `?action=github-callback`），缺 `GITHUB_CLIENT_SECRET`——要在 GitHub 建 OAuth App（callback 填 `https://mydesktop2026.dpdns.org/api/auth?action=github-callback`），把 client id 填 `GITHUB_CLIENT_ID`、secret 存成 Pages secret；没配之前按钮退回设备码流程
 - **Google OAuth**：代码在，缺 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
 - **Umami**：入口预留（`VITE_UMAMI_WEBSITE_ID`），还没建站点
 - **朋友圈**：构建时抓一次，非实时
@@ -47,4 +48,5 @@
 3. 改名拾遗笺 + 侧边栏导航 + 壁纸抽屉 + 网页后台 + 关于页改用 GitHub 自述
 4. 后台独立子域 admin.* + 边缘门禁 + 邮件 DBL 排查
 5. 封面图上传（/api/media + media 表）
-6. 跨域名 SSO、刊头打字机、滚动入场、统计页窄屏、壁纸「只看壁纸」修复、后台账号管理（本轮）
+6. 跨域名 SSO、刊头打字机、滚动入场、统计页窄屏、壁纸「只看壁纸」修复、后台账号管理
+7. GitHub OAuth 授权码跳转（设备码留作回退）、邮箱注册停用（只留邮箱登录）、滚动入场可循环、大肥鱼账号 + 关于页「关于大肥鱼」自述（2026-12-27）

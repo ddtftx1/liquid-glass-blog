@@ -5,6 +5,7 @@ interface Comment {
   parentId: number | null;
   author: string;
   role: string;
+  owner?: boolean;
   content: string;
   createdAt: string;
 }
@@ -13,6 +14,12 @@ interface User {
   id: number;
   name: string;
   role: string;
+  owner?: boolean;
+}
+
+function roleBadge(role: string, owner?: boolean): string {
+  if (role !== "admin") return "";
+  return `<span class="comment__badge">${owner === false ? "管理员" : "博主"}</span>`;
 }
 
 function pad(n: number): string {
@@ -66,7 +73,7 @@ export function mountComments(slug: string, title: string): void {
 
   function commentHtml(c: Comment): string {
     const canDelete = !!user && (user.role === "admin" || user.name === c.author);
-    const badge = c.role === "admin" ? `<span class="comment__badge">博主</span>` : "";
+    const badge = roleBadge(c.role, c.owner);
     const actions: string[] = [];
     if (user) {
       actions.push(
@@ -115,7 +122,7 @@ export function mountComments(slug: string, title: string): void {
 
   function render(): void {
     const bar = user
-      ? `<span class="comments__who">以 <strong>${escapeHtml(user.name)}</strong>${user.role === "admin" ? ' <span class="comment__badge">博主</span>' : ""} 的身份评论</span>
+      ? `<span class="comments__who">以 <strong>${escapeHtml(user.name)}</strong>${user.role === "admin" ? ` <span class="comment__badge">${user.owner === false ? "管理员" : "博主"}</span>` : ""} 的身份评论</span>
          <button class="comments__link" type="button" data-action="logout">退出</button>`
       : `<span class="comments__who">登录后可以评论</span>`;
 

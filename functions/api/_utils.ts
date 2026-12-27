@@ -42,6 +42,12 @@ export function jsonError(error: string, status = 400): Response {
   return json({ ok: false, error }, status);
 }
 
+/** 是不是博主本人（按 ADMIN_NAME 认）：评论/登录页里只有本人显示「博主」，其他管理员显示「管理员」 */
+export function isOwnerName(env: CommentEnv, name: string): boolean {
+  const adminName = (env.ADMIN_NAME || "ddtftx1").trim().toLowerCase();
+  return !!name && name.trim().toLowerCase() === adminName;
+}
+
 export function getCookie(request: Request, name: string): string | null {
   const header = request.headers.get("cookie") || "";
   for (const part of header.split(";")) {

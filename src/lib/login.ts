@@ -4,6 +4,7 @@ interface User {
   id: number;
   name: string;
   role: string;
+  owner?: boolean;
 }
 
 interface Account {
@@ -14,6 +15,7 @@ interface Account {
 
 interface Providers {
   github: boolean;
+  githubOAuth: boolean;
   google: boolean;
   mail: boolean;
 }
@@ -41,7 +43,7 @@ export function mountLogin(): void {
 
   let user: User | null = null;
   let account: Account | null = null;
-  let providers: Providers = { github: true, google: false, mail: true };
+  let providers: Providers = { github: true, githubOAuth: false, google: false, mail: true };
   let loading = true;
   let busy = false;
   let notice = "";
@@ -49,7 +51,7 @@ export function mountLogin(): void {
   let justThirdParty = query.get("welcome") === "1";
 
   let tab: "code" | "password" = "code";
-  const draft = { email: "", code: "", name: "", account: "", password: "" };
+  const draft = { email: "", code: "", account: "", password: "" };
   let sending = false;
   let cooldownUntil = 0;
   let tick: number | null = null;
@@ -99,8 +101,11 @@ export function mountLogin(): void {
   function authHtml(): string {
     const oauth: string[] = [];
     if (providers.github) {
+      const ghHref = `/api/auth?action=github&next=${encodeURIComponent(new URL(next, window.location.origin).href)}`;
       oauth.push(
-        `<button type="button" class="login__oauth-btn" data-action="github-login"${ghStarting ? " disabled" : ""}>${ghStarting ? "正在联系 GitHub…" : "以 GitHub 继续"}</button>`,
+        providers.githubOAuth
+          ? `<a class="login__oauth-btn" href="${ghHref}">以 GitHub 继续</a>`
+          : `<button type="button" class="login__oauth-btn" data-action="github-login"${ghStarting ? " disabled" : ""}>${ghStarting ? "正在联系 GitHub…" : "以 GitHub 继续"}</button>`,
       );
     }
     if (providers.google) {
@@ -121,11 +126,10 @@ export function mountLogin(): void {
               <input class="login__input" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="6 位验证码" autocomplete="one-time-code" value="${escapeHtml(draft.code)}" required>
               <button class="login__btn login__btn--ghost" type="button" data-action="send-code"${sending || cooldownUntil > Date.now() ? " disabled" : ""}>${codeBtnLabel()}</button>
             </div>
-            <input class="login__input" name="name" type="text" placeholder="昵称（新邮箱注册时填，选填）" maxlength="16" value="${escapeHtml(draft.name)}">
             <div class="login__actions">
               <button class="login__btn" type="submit">验证并登录</button>
             </div>
-            <p class="login__hint">新邮箱验证后会自动注册；老邮箱验证后直接登录。第一次用某个邮箱时，Cloudflare 可能先发一封验证邮件，点一下里面的链接再回来点「发送验证码」。</p>
+            <p class="login__hint">邮箱注册已经停了，这里只给注册过的邮箱登录。还没有账号？用上面的 GitHub 登录一次，会自动建号。第一次用某个邮箱发信时，Cloudflare 可能先发一封验证邮件，点一下里面的链接再回来点「发送验证码」。</p>
           </form>`
         : `<form class="login__form" data-form="password">
             ${tabs}
@@ -134,7 +138,7 @@ export function mountLogin(): void {
             <div class="login__actions">
               <button class="login__btn" type="submit">登录</button>
             </div>
-            <p class="login__hint">还没有账号？切到「邮箱验证码」，验证一下邮箱就自动注册并登录了。</p>
+            <p class="login__hint">还没有账号？用上面的 GitHub 登录一次，会自动建号。</p>
           </form>`;
 
     return `<section class="login__block">
@@ -177,7 +181,7 @@ export function mountLogin(): void {
       </form>`;
 
     return `<div class="login__me">
-        <p class="login__who">以 <strong>${escapeHtml(u.name)}</strong>${u.role === "admin" ? ' <span class="login__badge">博主</span>' : ""} 的身份登录</p>
+        <p class="login__who">以 <strong>${escapeHtml(u.name)}</strong>${u.role === "admin" ? ` <span class="login__badge">${u.owner === false ? "管理员" : "博主"}</span>` : ""} 的身份登录</p>
         <button type="button" class="login__link" data-action="logout">退出</button>
       </div>
       ${showTip ? `<p class="login__tip">第三方账号已经直接注册并登录了。推荐绑定邮箱、设个密码，这样以后不用第三方也能登录。</p>` : ""}
@@ -320,7 +324,12 @@ export function mountLogin(): void {
       account = (data.account as Account | null) || null;
       const p = data.providers as Partial<Providers> | undefined;
       if (p) {
-        providers = { github: p.github !== false, google: Boolean(p.google), mail: p.mail !== false };
+        providers = {
+          github: p.github !== false,
+          githubOAuth: Boolean(p.githubOAuth),
+          google: Boolean(p.google),
+          mail: p.mail !== false,
+        };
       }
     } catch {
       /* 保持原状态 */
@@ -339,7 +348,6 @@ export function mountLogin(): void {
       const data = new FormData(form);
       draft.email = String(data.get("email") || "").trim();
       draft.code = String(data.get("code") || "").trim();
-      draft.name = String(data.get("name") || "").trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email)) {
         setNotice("邮箱格式不太对");
         render();
@@ -353,7 +361,7 @@ export function mountLogin(): void {
       busy = true;
       void api("/api/auth", {
         method: "POST",
-        body: JSON.stringify({ action: "verify", email: draft.email, code: draft.code, name: draft.name }),
+        body: JSON.stringify({ action: "verify", email: draft.email, code: draft.code }),
       })
         .then(async () => {
           await afterLogin(next);
@@ -450,7 +458,7 @@ export function mountLogin(): void {
       if (key === "password") pwNew = value;
       if (key === "oldPassword") pwOld = value;
     } else if (kind === "code" || kind === "password") {
-      if (key === "email" || key === "code" || key === "name" || key === "account" || key === "password") {
+      if (key === "email" || key === "code" || key === "account" || key === "password") {
         draft[key] = value;
       }
     }
@@ -487,7 +495,7 @@ export function mountLogin(): void {
           } else {
             cooldownUntil = Date.now() + 60_000;
             startTick();
-            setNotice(res.exists ? `${msg} 这个邮箱已经注册过，验证后直接登录。` : msg, "ok");
+            setNotice(res.exists ? `${msg} 这个邮箱已经注册过，验证后直接登录。` : `${msg} 不过这个邮箱还没注册过——用 GitHub 登录一次会自动建号。`, "ok");
           }
         })
         .catch((err: unknown) => {

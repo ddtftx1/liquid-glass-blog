@@ -2,7 +2,8 @@
  * 滚动驱动入场（照 upxuu.com 的做法）：
  *  - html.rv-ready 时，[data-reveal]（文字块：淡入 + 上移 + 去模糊）
  *  - [data-reveal-card]（卡片：淡入 + 上移 + 轻微缩放，弹簧缓动）
- *  - IntersectionObserver 一进视口就播；首屏波次有交错延迟，滚动触发的为 0 延迟
+ *  - IntersectionObserver 进视口就播；首屏波次有交错延迟，滚动触发的为 0 延迟
+ *  - 可循环：完全滚出视口就把 .rv-in 摘掉，下次再滚进来重新播
  * 只动 opacity / transform / filter，不改布局（不偏移原 UI）。
  */
 const CARD_SELECTORS = [
@@ -57,11 +58,15 @@ export function initReveal(): void {
     (entries) => {
       let batch = 0;
       for (const en of entries) {
-        if (!en.isIntersecting) continue;
         const el = en.target as HTMLElement;
-        io.unobserve(el);
-        revealNow(el, waveDone ? 0 : Math.min(batch * 60, 300));
-        batch++;
+        if (en.isIntersecting) {
+          if (el.classList.contains("rv-in")) continue;
+          revealNow(el, waveDone ? 0 : Math.min(batch * 60, 300));
+          batch++;
+        } else {
+          // 完全滚出视口 → 复位；下次滚回来重新播（循环）
+          el.classList.remove("rv-in");
+        }
       }
       waveDone = true;
     },

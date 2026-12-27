@@ -1,19 +1,21 @@
 /**
- * /api/auth —— 账号（邮箱验证码注册 / 密码登录 / GitHub 设备码 / Google 授权 / 退出）
+ * /api/auth —— 账号（邮箱验证码登录 / 密码登录 / GitHub 授权 / Google 授权 / 退出）
  *
  * POST { action: "send-code", email }
- * POST { action: "verify", email, code, name?, password? }   // 新邮箱=注册，老邮箱=登录
+ * POST { action: "verify", email, code }                      // 已注册邮箱：验证码登录（邮箱注册已停用）
  * POST { action: "login", name? | email?, password }
  * POST { action: "bind-email", email, code }           // 登录后绑定邮箱
  * POST { action: "set-password", password, oldPassword? }  // 登录后设置/修改密码
  * POST { action: "logout" }
- * POST { action: "github-start" }                 → { deviceCode, userCode, verificationUri, interval }
+ * POST { action: "github-start" }                 → { deviceCode, userCode, verificationUri, interval }（设备码回退）
  * POST { action: "github-poll", deviceCode }      → { pending } | { user }
  * POST { action: "sso-ticket" }                   → { ticket }（已登录；给另一个域名换登录态，2 分钟一次性）
  * GET  ?action=sso-finish&ticket=…&next=…         → 在另一个域名落下 session cookie 再 302 回 next
+ * GET  ?action=github&next=/…                     → 302 到 GitHub 授权（配了 GITHUB_CLIENT_SECRET 才走这条）
+ * GET  ?action=github-callback&code=…&state=…     → code 换 token → 登录 → 302 回 next
  * GET  ?action=google&next=/post?slug=xxx         → 302 到 Google
  * GET  ?action=google-callback&code=…&state=…     → 302 回站内
- * GET  （无 action）→ { ok, user, providers: { github, google, mail } }
+ * GET  （无 action）→ { ok, user, providers: { github, githubOAuth, google, mail } }
  */
 import {
   COOKIE_NAME,
@@ -21,6 +23,7 @@ import {
   currentUser,
   getCookie,
   hashPassword,
+  isOwnerName,
   json,
   jsonError,
   randomHex,
@@ -48,7 +51,6 @@ interface UserRow {
   provider_id: string | null;
 }
 
-const NAME_RE = /^[\u3400-\u9fffA-Za-z0-9_-]{2,16}$/;
 const EMAIL_RE = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 const CODE_TTL_MS = 10 * 60 * 1000;
 const CODE_COOLDOWN_MS = 60 * 1000;
@@ -56,6 +58,8 @@ const CODE_COOLDOWN_MS = 60 * 1000;
 const DEFAULT_GITHUB_CLIENT_ID = "178c6fc778ccc68e1d6a";
 const OAUTH_COOKIE = "shijian_oauth";
 const OAUTH_NEXT_COOKIE = "shijian_oauth_next";
+const GH_STATE_COOKIE = "shijian_gh_state";
+const GH_NEXT_COOKIE = "shijian_gh_next";
 
 function normalizeEmail(raw: unknown): string {
   return String(raw ?? "").trim().toLowerCase();
@@ -80,13 +84,6 @@ function sixDigits(): string {
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);
   return String(buf[0] % 1_000_000).padStart(6, "0");
-}
-
-function nameFromEmail(email: string): string {
-  const local = email.split("@")[0] || "";
-  const clean = local.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16);
-  if (clean.length >= 2) return clean;
-  return `读者${randomHex(2)}`;
 }
 
 function sanitizeName(raw: string, fallback: string): string {
@@ -202,54 +199,13 @@ async function verifyEmailCode(request: Request, env: CommentEnv, body: Record<s
     .prepare("SELECT id, name, role FROM users WHERE email_key = ?")
     .bind(email)
     .first<{ id: number; name: string; role: string }>();
-  if (existing) {
-    const session = await createSession(db, Number(existing.id), request);
-    return loginResponse(request, { id: Number(existing.id), name: existing.name, role: existing.role }, session.token, session.maxAge);
+  if (!existing) {
+    // 邮箱注册已停用：新用户请走 GitHub 登录（会自动建号）
+    return jsonError("这个邮箱还没注册。去用 GitHub 登录一次，会自动建号。", 404);
   }
 
-  // 注册新账号
-  const rawName = String(body.name ?? "").trim();
-  let name: string;
-  if (rawName) {
-    if (!NAME_RE.test(rawName)) return jsonError("昵称要 2–16 个字，只能用中文、字母、数字、_ 或 -");
-    const taken = await db
-      .prepare("SELECT id FROM users WHERE name_key = ?")
-      .bind(rawName.toLowerCase())
-      .first<{ id: number }>();
-    if (taken) return jsonError("这个昵称已经有人用了，换一个", 409);
-    name = rawName;
-  } else {
-    name = await uniqueName(db, nameFromEmail(email));
-  }
-
-  const password = String(body.password ?? "");
-  let hash = "";
-  let salt = "";
-  if (password) {
-    if (password.length < 6 || password.length > 64) return jsonError("密码要 6–64 位");
-    salt = randomHex(16);
-    hash = await hashPassword(password, salt);
-  }
-
-  const role = isAdmin(env, name.toLowerCase(), email) ? "admin" : "reader";
-  const createdAt = new Date().toISOString();
-  let id: number;
-  try {
-    const result = await db
-      .prepare(
-        `INSERT INTO users (name, name_key, email, email_key, password_hash, salt, role, provider, provider_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'email', NULL, ?)`,
-      )
-      .bind(name, name.toLowerCase(), email, email, hash, salt, role, createdAt)
-      .run();
-    id = Number(result.meta?.last_row_id || 0);
-  } catch {
-    return jsonError("这个邮箱已经注册过了，直接登录吧", 409);
-  }
-  if (!id) return jsonError("注册没成功，稍后再试", 500);
-
-  const session = await createSession(db, id, request);
-  return loginResponse(request, { id, name, role }, session.token, session.maxAge, { created: true });
+  const session = await createSession(db, Number(existing.id), request);
+  return loginResponse(request, { id: Number(existing.id), name: existing.name, role: existing.role }, session.token, session.maxAge);
 }
 
 async function passwordLogin(request: Request, env: CommentEnv, body: Record<string, unknown>): Promise<Response> {
@@ -332,7 +288,7 @@ async function bindEmail(request: Request, env: CommentEnv, body: Record<string,
     .run();
   return json({
     ok: true,
-    user: { ...user, role },
+    user: { ...user, role, owner: isOwnerName(env, user.name) },
     account: await accountInfo(db, user.id),
     message: "邮箱绑定好了。",
   });
@@ -528,6 +484,135 @@ async function githubPoll(request: Request, env: CommentEnv, body: Record<string
   }
 }
 
+/** 配了自己的 GitHub OAuth App（有 secret）就走「跳 GitHub 授权再回来」；没有就退回设备码 */
+function githubOAuthStart(request: Request, env: CommentEnv): Response {
+  if (!env.GITHUB_CLIENT_SECRET) return jsonError("GitHub 授权登录还没配置（缺 GITHUB_CLIENT_SECRET）", 400);
+  const clientId = env.GITHUB_CLIENT_ID || DEFAULT_GITHUB_CLIENT_ID;
+  const url0 = new URL(request.url);
+  const nextRaw = url0.searchParams.get("next") || "/";
+  const site = new URL(siteOrigin(env, request));
+  let next = `${site.origin}/`;
+  try {
+    const u = new URL(nextRaw, site);
+    if ((u.protocol === "https:" || u.protocol === "http:") && (ssoHostAllowed(u.hostname) || u.hostname === site.hostname)) {
+      next = u.toString();
+    }
+  } catch {
+    /* 用首页 */
+  }
+  const state = randomHex(16);
+  const redirectUri = `${siteOrigin(env, request)}/api/auth?action=github-callback`;
+  const url = new URL("https://github.com/login/oauth/authorize");
+  url.searchParams.set("client_id", clientId);
+  url.searchParams.set("redirect_uri", redirectUri);
+  url.searchParams.set("scope", "read:user user:email");
+  url.searchParams.set("state", state);
+  const secure = secureFlag(request);
+  const res = new Response(null, { status: 302, headers: { location: url.toString() } });
+  res.headers.append("set-cookie", `${GH_STATE_COOKIE}=${state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secure}`);
+  res.headers.append("set-cookie", `${GH_NEXT_COOKIE}=${encodeURIComponent(next)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secure}`);
+  return res;
+}
+
+/** GitHub 授权回调：code 换 token → 拿用户信息 → 找号/建号 → 写 cookie → 回 next */
+async function githubOAuthCallback(request: Request, env: CommentEnv): Promise<Response> {
+  const url = new URL(request.url);
+  const code = url.searchParams.get("code") || "";
+  const state = url.searchParams.get("state") || "";
+  const expected = getCookie(request, GH_STATE_COOKIE);
+  const nextRaw = decodeURIComponent(getCookie(request, GH_NEXT_COOKIE) || "");
+  const site = new URL(siteOrigin(env, request));
+  let next = `${site.origin}/`;
+  try {
+    const u = new URL(nextRaw || "/", site);
+    if (ssoHostAllowed(u.hostname) || u.hostname === site.hostname) next = u.toString();
+  } catch {
+    /* 用首页 */
+  }
+  const secure = secureFlag(request);
+  const clearCookies = [
+    `${GH_STATE_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`,
+    `${GH_NEXT_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`,
+  ];
+  const fail = (reason: string): Response =>
+    redirectWithCookies(`${site.origin}/login?next=${encodeURIComponent(next)}&login=github_${reason}`, clearCookies);
+
+  if (!code || !state || !expected || state !== expected) return fail("failed");
+  if (!env.GITHUB_CLIENT_SECRET) return fail("unset");
+
+  try {
+    const clientId = env.GITHUB_CLIENT_ID || DEFAULT_GITHUB_CLIENT_ID;
+    const redirectUri = `${siteOrigin(env, request)}/api/auth?action=github-callback`;
+    const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({
+        client_id: clientId,
+        client_secret: env.GITHUB_CLIENT_SECRET,
+        code,
+        redirect_uri: redirectUri,
+      }),
+    });
+    const token = (await tokenRes.json()) as { access_token?: string };
+    if (!tokenRes.ok || !token.access_token) return fail("failed");
+
+    const headers = {
+      authorization: `Bearer ${token.access_token}`,
+      accept: "application/vnd.github+json",
+      "user-agent": "shijian-blog",
+    };
+    const userRes = await fetch("https://api.github.com/user", { headers });
+    if (!userRes.ok) return fail("failed");
+    const gh = (await userRes.json()) as { id?: number; login?: string; name?: string | null; email?: string | null };
+    if (!gh.id) return fail("failed");
+
+    let email = typeof gh.email === "string" ? gh.email : "";
+    if (!email) {
+      try {
+        const mailRes = await fetch("https://api.github.com/user/emails", { headers });
+        if (mailRes.ok) {
+          const list = (await mailRes.json()) as { email?: string; primary?: boolean; verified?: boolean }[];
+          const pick = list.find((m) => m.primary && m.verified) || list.find((m) => m.verified) || list[0];
+          email = pick?.email || "";
+        }
+      } catch {
+        /* 没拿到邮箱也能登录 */
+      }
+    }
+
+    const user = await findOrCreateExternal(
+      env,
+      "github",
+      String(gh.id),
+      gh.name || gh.login || "",
+      email,
+      gh.login || "github",
+      gh.login || "",
+    );
+    const session = await createSession(env.DB, user.id, request);
+
+    // next 落在 cookie 覆盖不到的另一域名（2025）→ 顺手发张 sso 票跳过去换 cookie
+    const targetHost = new URL(next).hostname;
+    const covered = targetHost === site.hostname || targetHost.endsWith(`.${site.hostname}`);
+    let dest = next;
+    if (!covered) {
+      const ticket = randomHex(16);
+      await env.DB
+        .prepare("INSERT INTO sso_tickets (ticket, user_id, expires_at, used, created_at) VALUES (?, ?, ?, 0, ?)")
+        .bind(ticket, user.id, Date.now() + 120_000, new Date().toISOString())
+        .run();
+      dest = `https://${targetHost}/api/auth?action=sso-finish&ticket=${encodeURIComponent(ticket)}&next=${encodeURIComponent(next)}`;
+    }
+
+    const res = new Response(null, { status: 302, headers: { location: dest } });
+    res.headers.append("set-cookie", sessionCookie(session.token, session.maxAge, request));
+    for (const c of clearCookies) res.headers.append("set-cookie", c);
+    return res;
+  } catch {
+    return fail("failed");
+  }
+}
+
 function googleStart(request: Request, env: CommentEnv): Response {
   const clientId = env.GOOGLE_CLIENT_ID || "";
   if (!clientId || !env.GOOGLE_CLIENT_SECRET) return jsonError("Google 登录还没配置", 400);
@@ -699,15 +784,18 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
 
   if (action === "google") return googleStart(request, env);
   if (action === "google-callback") return googleCallback(request, env);
+  if (action === "github") return githubOAuthStart(request, env);
+  if (action === "github-callback") return githubOAuthCallback(request, env);
   if (action === "sso-finish") return finishSso(request, env);
 
   const user = await currentUser(request, env.DB);
   return json({
     ok: true,
-    user,
+    user: user ? { ...user, owner: isOwnerName(env, user.name) } : null,
     account: user ? await accountInfo(env.DB, user.id) : null,
     providers: {
       github: true,
+      githubOAuth: Boolean(env.GITHUB_CLIENT_SECRET),
       google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
       mail: mailerReady(env),
     },

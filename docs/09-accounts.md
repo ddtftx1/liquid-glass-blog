@@ -5,7 +5,7 @@
 
 ## 数据表（D1 `blog-comments`，binding `DB`）
 
-- `users`：`id, name, name_key, email, email_key, password_hash, salt, role('admin'|'reader'), provider('email'|'github'|'google'), provider_id, created_at`
+- `users`：`id, name, name_key, email, email_key, password_hash, salt, role('admin'|'reader'), provider('email'|'github'|'google'|'local'), provider_id, created_at`
 - `sessions`：`token, user_id, expires_at（毫秒）, created_at`；Cookie `shijian_session`（HttpOnly, SameSite=Lax, Secure, 30 天）
 - `email_codes`：`id, email_key, code, expires_at, used, created_at`；验证码 6 位、10 分钟有效、同邮箱 60 秒冷却、10 分钟最多 5 封
 - `comments`：`id, slug, user_id, parent_id, content, created_at, deleted`；评论 2–1000 字、10 秒冷却、一层回复
@@ -18,29 +18,35 @@
 
 | 方法 | 请求 | 说明 |
 | --- | --- | --- |
-| GET | `/api/auth` | `{ ok, user, account: { email, provider, hasPassword }, providers: { github, google, mail } }` |
+| GET | `/api/auth` | `{ ok, user, account: { email, provider, hasPassword }, providers: { github, githubOAuth, google, mail } }`；`user` 带 `owner`（是不是博主本人） |
 | POST | `{ action: "send-code", email }` | 发 6 位验证码；`exists` 告诉前端这个邮箱是否已注册；`pendingVerify` 表示 Cloudflare 免费版要先验证收件地址 |
-| POST | `{ action: "verify", email, code, name?, password? }` | 老邮箱=登录，新邮箱=自动注册（`name` 选填，不填从邮箱前缀生成；`password` 选填） |
+| POST | `{ action: "verify", email, code }` | **邮箱注册已停用**：只给注册过的邮箱验证码登录；没注册的邮箱返回 404「去用 GitHub 登录一次，会自动建号」 |
 | POST | `{ action: "login", email? \| name?, password }` | 密码登录 |
 | POST | `{ action: "bind-email", email, code }` | 登录后绑定 / 换绑邮箱（验证码同 `send-code`） |
 | POST | `{ action: "set-password", password, oldPassword? }` | 登录后设置 / 修改密码；原来有密码必须先给 `oldPassword` |
 | POST | `{ action: "logout" }` | 退出并清 Cookie |
-| POST | `{ action: "github-start" }` | GitHub 设备码流程开始 → `deviceCode / userCode / verificationUri / interval / expiresIn` |
+| POST | `{ action: "github-start" }` | GitHub 设备码流程开始 → `deviceCode / userCode / verificationUri / interval / expiresIn`（没有 `GITHUB_CLIENT_SECRET` 时的回退） |
 | POST | `{ action: "github-poll", deviceCode }` | 轮询；未授权返回 `{ pending: true }`，成功写 Cookie 并返回 `user` |
+| GET | `?action=github&next=/path` | 302 到 `github.com/login/oauth/authorize`（标准 OAuth 授权码跳转；要配 `GITHUB_CLIENT_SECRET`，没配返回 400） |
+| GET | `?action=github-callback&code&state` | 验 state cookie → code 换 token → 拿 GitHub 用户 → 登录 / 建号 → 写 Cookie → 302 回 `next`（跨域名会顺手发 SSO 票） |
 | GET | `?action=google&next=/path` | 302 到 Google OAuth（需配 `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`） |
 | GET | `?action=google-callback&code&state` | 换 token → 拿 userinfo → 登录 / 注册 → 302 回 `next` |
 
 ## 第三方登录
 
-- **GitHub**：设备码流程（`github.com/login/device` 输入 8 位码），只需要 `GITHUB_CLIENT_ID`；默认用 GitHub CLI 的公开 client_id `178c6fc778ccc68e1d6a`，换成自己的 OAuth App（开 Device Flow）也行。授权范围 `read:user user:email`。
+- **GitHub**：配了 `GITHUB_CLIENT_SECRET` 就走标准 OAuth 授权码流程——「以 GitHub 继续」直接 302 到 `github.com/login/oauth/authorize`，回来在 `github-callback` 里换 token → 登录（state 放 cookie 校验，`next` 只放行同站 / SSO 白名单域名）。要在 GitHub 建 OAuth App：Homepage 填站点地址，Authorization callback URL 填 `https://mydesktop2026.dpdns.org/api/auth?action=github-callback`，client id 填 `GITHUB_CLIENT_ID`，client secret 存成 Pages secret `GITHUB_CLIENT_SECRET`（没配时按钮退回设备码流程：`github.com/login/device` 输入 8 位码；默认用 GitHub CLI 公开 client_id `178c6fc778ccc68e1d6a`）。授权范围 `read:user user:email`。
 - **Google**：标准 OAuth 2.0 授权码流程，需在 Google Cloud 建 OAuth 客户端，重定向地址填 `https://mydesktop2026.dpdns.org/api/auth?action=google-callback`；把 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` 配到 Pages 项目（secret 或 var）。两个都没配时按钮不显示。
 - 第三方登录成功会自动建档（`provider` + `provider_id`）；如果 GitHub 返回的邮箱已经绑过现有账号，会自动并到那个账号上。
+- 邮箱验证码只用于**已注册邮箱登录**（`email` 注册入口已停用）：验证码通过后查不到账号就返回 404，提示去用 GitHub 登录建号。
 
 ## 管理员（博主）
 
-- 按三个条件认：`ADMIN_NAME`（默认 `ddtftx1`）、`ADMIN_EMAIL`（`ddtftx1@outlook.com`）、`ADMIN_GITHUB`（`ddtftx1`）。
+- 按三个条件认：`ADMIN_NAME`（默认 `ddtftx1`）、`ADMIN_EMAIL`（`ddtftx1@outlook.com`）、`ADMIN_GITHUB`（`ddtftx1`）；`ADMIN_NAME` 认出来的那个是「博主本人」（接口里 `owner`）。
 - 用 GitHub `@ddtftx1` 登录，或邮箱 `ddtftx1@outlook.com` 验证，都会是 `role='admin'`，评论带「博主」徽章、可删任何评论。
-- 目前库里已有管理员账号：`ddtftx1`（邮箱 `ddtftx1@outlook.com`，没设密码；登录后在 `/login` 的账号面板里自己设）。
+- 库里现在有两个管理员：
+  - 博主本人 `AdroitHare8579`（#7，邮箱 `ddtftx1@outlook.com`，GitHub `ddtftx1`）—— 徽章「博主」；
+  - `大肥鱼`（#12，`provider='local'`，昵称 + 密码登录）—— 站里另一位管理员（一起搭站的 AI），徽章「管理员」。建号 SQL 见 `db/migrate-2026-12-fish.sql`。
+- 评论 / 登录页的徽章：`owner` 显示「博主」，不是 owner 的 admin 显示「管理员」。
 
 ## 登录页（`/login.html`）
 
@@ -70,5 +76,5 @@
 ## 环境变量（wrangler.toml `[vars]` 与 Pages secrets）
 
 - vars：`SITE_URL`、`ADMIN_HOST`、`ADMIN_NAME`、`ADMIN_EMAIL`、`ADMIN_GITHUB`、`CF_ACCOUNT_ID`、`MAIL_FROM`、`GITHUB_CLIENT_ID`
-- secrets：`CLOUDFLARE_API_TOKEN`（发信）、可选 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`、可选 `RESEND_API_KEY`
+- secrets：`CLOUDFLARE_API_TOKEN`（发信）、`GITHUB_CLIENT_SECRET`（配了 GitHub 登录就走 OAuth 授权码跳转，不配退回设备码）、可选 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`、可选 `RESEND_API_KEY`
 - 设置 secret：`printf '%s' "$VALUE" | npx wrangler pages secret put NAME --project-name 1`

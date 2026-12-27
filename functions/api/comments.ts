@@ -4,7 +4,7 @@
  * POST   { slug, content, parentId? } → { ok, comment }
  * DELETE ?id=123            → { ok }
  */
-import { currentUser, json, jsonError, readJson, type CommentEnv } from "./_utils";
+import { currentUser, isOwnerName, json, jsonError, readJson, type CommentEnv } from "./_utils";
 
 interface Ctx {
   request: Request;
@@ -26,12 +26,13 @@ const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_CHARS = 1000;
 const MIN_CHARS = 2;
 
-function serialize(row: CommentRow) {
+function serialize(row: CommentRow, env: CommentEnv) {
   return {
     id: Number(row.id),
     parentId: row.parent_id === null ? null : Number(row.parent_id),
     author: row.author,
     role: row.role,
+    owner: isOwnerName(env, row.author),
     content: row.content,
     createdAt: row.created_at,
   };
@@ -53,7 +54,7 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
     .bind(slug)
     .all<CommentRow>();
 
-  return json({ ok: true, comments: (result.results || []).map(serialize) });
+  return json({ ok: true, comments: (result.results || []).map((row) => serialize(row, context.env)) });
 }
 
 export async function onRequestPost(context: Ctx): Promise<Response> {
@@ -106,6 +107,7 @@ export async function onRequestPost(context: Ctx): Promise<Response> {
       parentId,
       author: user.name,
       role: user.role,
+      owner: isOwnerName(env, user.name),
       content,
       createdAt,
     },

@@ -9,15 +9,15 @@
 
 - **多页入口**：`index.html` / `post.html?slug=xxx` / `archive.html` / `tags.html` / `talks.html` / `friends.html` / `moments.html` / `music.html` / `stats.html` / `guestbook.html` / `login.html` / `admin.html` / `about.html` / `404.html`，纯静态托管零配置
 - **导航**：顶栏只留「说说 / 关于」+ 主题切换 + 侧边栏按钮（窄屏不再挤压）；侧边栏抽屉收拢全部页面入口（文章 / 归档 / 标签 / 说说 / 友链 / 关于）、更多（订阅 / 朋友圈 / 音乐 / 统计 / 留言 / 开往）和功能（换壁纸 / 登录 / 账号 / 后台）；页脚只留站名一行
-- **刊头与动效**：大多数页面顶栏下有刊头（站名「拾遗笺」+ 打字机循环 `I am AdroitHare8579` / `DeepSleep` / `I am 蓝色大肥鱼`，`src/lib/shell.ts`）；滚动入场动画照 upxuu.com（`src/lib/reveal.ts`：`[data-reveal]` 文字块模糊上移、`[data-reveal-card]` 卡片弹性入场，只动 opacity/transform/filter，不动布局）
+- **刊头与动效**：大多数页面顶栏下有刊头（站名「拾遗笺」+ 打字机循环 `I am AdroitHare8579` / `DeepSleep` / `I am 蓝色大肥鱼`，`src/lib/shell.ts`）；滚动入场动画照 upxuu.com（`src/lib/reveal.ts`：`[data-reveal]` 文字块模糊上移、`[data-reveal-card]` 卡片弹性入场，只动 opacity/transform/filter，不动布局；滚出视口就复位，再滚进来重新播——可循环）
 - **后台 `/admin`（独立子域 `admin.mydesktop2026.dpdns.org`）**：只有博主能进——`functions/_middleware.ts` 在边缘校验登录态，没登录跳 `/login`，非管理员直接 403「这里只有博主能进」；主站 `/admin`、`/admin.html` 都 302 到子域。写文章、改文章（标题、slug、日期、摘要、标签、封面、草稿、Markdown 正文）、删文章，存 D1 `posts` 表，保存后首页 / 归档 / 标签 / 文章页马上能看到（`functions/api/posts.ts` + `src/lib/dynamic-posts.ts`）。封面图可以直接上传（编辑器里选图 → 浏览器裁成 1200×630 JPEG → `POST /api/media` 存 D1 `media` 表 → `GET /api/media?id=…`）。后台还有「账号」分区：列出所有账号（邮箱 / 来源 / 角色 / 评论数），可改角色、删账号（`/api/users`；博主和自己不能动）
 - **阅读体验**：深浅色双主题（首次跟随系统、切换后记住）、命令面板搜索（Ctrl/⌘+K 或 `/`）、本页目录、阅读进度条、图片灯箱、代码块复制
 - **其它页面**：归档（按年）、标签、说说（`content/talks.json`）、友链（`content/friends.json`）、朋友圈（友链 RSS 近 15 天聚合）、音乐（`content/music.json` 静态歌单）、统计（建站统计 / 创作日历热力图 / 字数增长 / 提交折线图 / 服务状态）；文章页显示阅读量与 git 修改次数；页脚累计字数（见 `docs/08-merge-plan.md`）
 - **文章封面**：构建时按标题 / 标签自动生成 1200×630 SVG（`public/covers/<slug>.svg`，雨 / 茶 / 书 / 鲸 图案 + 拾遗笺印章 + 「文 / ddtftx1」），front-matter 写 `cover:` 可换成自己的图
-- **账号与评论区**：Cloudflare Pages Functions + D1（`functions/api/*`）：邮箱验证码注册 / 登录（6 位码、10 分钟有效、60 秒重发冷却）、密码登录、GitHub 设备码登录、可配置的 Google OAuth；**登录后才能评论**（2–1000 字、10 秒冷却、一层回复、本人 / 博主可删）；留言板复用同一套。独立登录页 `/login`（`?next=` 登录后跳回），第三方登录后提示绑定邮箱与设置密码
-- **管理员（博主）**：账号名 `AdroitHare8579`；按 `ADMIN_NAME`（AdroitHare8579）/ `ADMIN_EMAIL`（ddtftx1@outlook.com）/ `ADMIN_GITHUB`（ddtftx1）识别，评论带「博主」徽章、可删任何评论，能进 `/admin` 后台
+- **账号与评论区**：Cloudflare Pages Functions + D1（`functions/api/*`）：邮箱验证码登录（已注册邮箱；6 位码、10 分钟有效、60 秒重发冷却；邮箱注册已停用，新账号走 GitHub 登录自动建）、密码登录、GitHub OAuth 授权码跳转（配了 `GITHUB_CLIENT_SECRET` 就直接去 GitHub 授权，没配退回设备码）、可配置的 Google OAuth；**登录后才能评论**（2–1000 字、10 秒冷却、一层回复、本人 / 博主可删）；留言板复用同一套。独立登录页 `/login`（`?next=` 登录后跳回），第三方登录后提示绑定邮箱与设置密码
+- **管理员（博主）**：账号名 `AdroitHare8579`；按 `ADMIN_NAME`（AdroitHare8579）/ `ADMIN_EMAIL`（ddtftx1@outlook.com）/ `ADMIN_GITHUB`（ddtftx1）识别，评论带「博主」徽章、可删任何评论，能进 `/admin` 后台。另有一个管理员账号「大肥鱼」（`provider='local'`，昵称 + 密码登录；不是博主本人，徽章显示「管理员」）
 - **跨域名登录同步**：`mydesktop2025.dpdns.org` ↔ `mydesktop2026.dpdns.org` 登录一次两边都认（`sso_tickets` 一次性票据，`POST /api/auth {action:"sso-ticket"}` + `GET /api/auth?action=sso-finish`；admin 子域靠根域 cookie）；cookie 的 `Domain` 按请求域名自动取 `*.dpdns.org` 根
-- **关于页**：内容同步自 GitHub 公开主页（`github.com/ddtftx1` 的 README：仓库、技术栈、工作方式、联系），只写公开信息
+- **关于页**：内容同步自 GitHub 公开主页（`github.com/ddtftx1` 的 README：仓库、技术栈、工作方式、联系），只写公开信息；末尾一节「关于大肥鱼」是这条陪站的蓝鲸用第一人称写的自述
 - **Liquid Glass 三层 UI**：壁纸层 L3、离散玻璃面板 L2（每页 ≤ 6 桌面 / ≤ 4 移动）、内容层 L1；支持 `backdrop-filter` 降级与 `prefers-reduced-transparency`
 - **字体自托管**：Noto Serif / Sans SC 子集（`public/fonts/*.woff2`，约 0.6 MB + 0.8 MB），不依赖外网字体 CDN；缺字回退系统字体，文章用字变多时 `npm run fonts` 重新裁
 - **订阅 / SEO**：构建时生成 `feed.xml`（RSS 2.0）、`sitemap.xml`、`robots.txt`（绝对地址由 `SITE_URL` 决定）
@@ -90,7 +90,7 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 ├─ functions/api/                                          Cloudflare Pages Functions
 │  ├─ _utils.ts         Cookie / 会话 / PBKDF2 密码哈希 / 当前用户
 │  ├─ _mail.ts          发验证码（Resend 或 Cloudflare Email Sending）
-│  ├─ auth.ts           邮箱验证码 / 密码 / GitHub 设备码 / Google OAuth / 绑定邮箱 / 设密码
+│  ├─ auth.ts           邮箱验证码登录 / 密码 / GitHub OAuth + 设备码 / Google OAuth / 绑定邮箱 / 设密码
 │  ├─ comments.ts       评论与留言（GET/POST/DELETE）
 │  ├─ posts.ts          后台文章 CRUD（D1 posts 表，写操作仅管理员）
 │  ├─ media.ts          封面图上传 / 读取（D1 media 表，POST / DELETE 仅管理员）
@@ -103,6 +103,7 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 ├─ db/migrate-2026-12-posts.sql   老库升级 SQL（posts 表）
 ├─ db/migrate-2026-12-media.sql   老库升级 SQL（media 表，封面图）
 ├─ db/migrate-2026-12-sso.sql     老库升级 SQL（sso_tickets 表，跨域名登录）
+├─ db/migrate-2026-12-fish.sql    一次性：给管理员账号「大肥鱼」建号（2026-12-27）
 ├─ wrangler.toml           Pages 配置：D1 绑定 + [vars]
 ├─ content/posts/*.md                   文章源文件
 ├─ content/{talks,friends,music}.json   说说 / 友链 / 歌单
@@ -177,10 +178,10 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 细节见 [docs/09-accounts.md](docs/09-accounts.md)。要点：
 
 - **登录页 `/login`**：侧边栏「登录 / 账号」入口（登录后显示「账号 · 名字」）；未登录时第三方按钮 + 邮箱验证码 / 密码登录；`?next=` 登录后跳回原页面；登录后显示账号面板（绑定邮箱、设置 / 修改密码、博主多一个「后台」按钮）。评论区的「登录 / 注册」按钮也跳这里
-- **邮箱验证码注册 / 登录**：`send-code` 发 6 位码（10 分钟、60 秒冷却、10 分钟 ≤ 5 封），`verify` 时新邮箱自动注册、老邮箱直接登录；昵称选填（不填从邮箱前缀生成）
-- **第三方登录**：GitHub 设备码（只需要 `GITHUB_CLIENT_ID`，默认用 GitHub CLI 的公开 client_id，不用 secret）；Google OAuth 需配 `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`（重定向地址 `https://mydesktop2026.dpdns.org/api/auth?action=google-callback`）。第三方登录直接注册并登录，随后提示「推荐绑定邮箱并设置密码」
+- **邮箱验证码登录**：`send-code` 发 6 位码（10 分钟、60 秒冷却、10 分钟 ≤ 5 封），`verify` 只给已注册邮箱登录；没注册的邮箱返回 404，提示去 GitHub 登录建号（**邮箱注册已停用**，注册入口只留 GitHub 登录自动建号）
+- **第三方登录**：GitHub —— 配了 `GITHUB_CLIENT_SECRET` 走标准 OAuth 授权码跳转（`?action=github` → `github.com/login/oauth/authorize` → `?action=github-callback`，state 存 cookie 校验）；没配就退回设备码（只需要 `GITHUB_CLIENT_ID`，默认用 GitHub CLI 的公开 client_id，不用 secret）。Google OAuth 需配 `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`（重定向地址 `https://mydesktop2026.dpdns.org/api/auth?action=google-callback`）。第三方登录直接注册并登录，随后提示「推荐绑定邮箱并设置密码」
 - **密码**：PBKDF2-SHA256（100k 次、随机盐）；登录后可在 `/login` 设置 / 修改；原来有密码要先验原密码
-- **管理员**：`ADMIN_NAME=AdroitHare8579`、`ADMIN_EMAIL=ddtftx1@outlook.com`、`ADMIN_GITHUB=ddtftx1`。用 GitHub @ddtftx1 登录或邮箱 ddtftx1@outlook.com 验证都会是 `role='admin'`
+- **管理员**：`ADMIN_NAME=AdroitHare8579`、`ADMIN_EMAIL=ddtftx1@outlook.com`、`ADMIN_GITHUB=ddtftx1`。用 GitHub @ddtftx1 登录或邮箱 ddtftx1@outlook.com 验证都会是 `role='admin'`。另一个管理员「大肥鱼」（#12，`provider='local'`，昵称 + 密码登录）不是博主本人：评论 / 登录页徽章只给 `owner` 显示「博主」，它显示「管理员」
 - **评论**：登录后发言，2–1000 字，10 秒冷却，一层回复，本人或管理员可删；`comments` 表 `deleted` 字段软删
 - **发邮件**：优先 `RESEND_API_KEY`（Resend），否则走 Cloudflare Email Sending（`CF_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`，发信域名 `mydesktop2026.dpdns.org` 已 onboard）。**Cloudflare 免费版只能发给验证过的收件地址**：第一次给新邮箱发码会自动加进 Email Routing destination，Cloudflare 先发一封验证邮件，用户点一下再回来重发验证码（接口返回 `pendingVerify: true`，前端有提示）
   - ⚠️ **当前发不出去（2026-12）**：Cloudflare Email Sending 的发信前垃圾检查会查 Spamhaus DBL，而 `dpdns.org` 这个免费域名整个在 DBL 里（`127.0.1.4` phish / `127.0.1.6` botnet C&C），发出去的码全是 `deliveryFailed`（`errorCause: block_dbl_spamhaus`，GraphQL `emailSendingAdaptiveGroups` 可查）。要收码得换发信服务：配 `RESEND_API_KEY`（Resend 免费 3000 封/月，需要验证发信域名）或让用户先用 GitHub 设备码登录
