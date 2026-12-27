@@ -22,13 +22,14 @@ import {
   createSession,
   currentUser,
   getCookie,
+  getCookies,
   hashPassword,
   isOwnerName,
   json,
   jsonError,
   randomHex,
   readJson,
-  sessionCookie,
+  sessionCookies,
   timingSafeEqual,
   type CommentEnv,
   type SessionUser,
@@ -115,9 +116,10 @@ function siteOrigin(env: CommentEnv, request: Request): string {
 }
 
 function loginResponse(request: Request, user: SessionUser, token: string, maxAge: number, extra: Record<string, unknown> = {}): Response {
-  return json({ ok: true, user, ...extra }, 200, {
-    "set-cookie": sessionCookie(token, maxAge, request),
-  });
+  const res = json({ ok: true, user, ...extra }, 200);
+  // 每个 Set-Cookie 单独 append（拼成一个头会被浏览器拆错）
+  for (const c of sessionCookies(token, maxAge, request)) res.headers.append("set-cookie", c);
+  return res;
 }
 
 /** 验证邮箱验证码（最新一条未用的），成功就标记 used */
@@ -605,8 +607,9 @@ async function githubOAuthCallback(request: Request, env: CommentEnv): Promise<R
     }
 
     const res = new Response(null, { status: 302, headers: { location: dest } });
-    res.headers.append("set-cookie", sessionCookie(session.token, session.maxAge, request));
-    for (const c of clearCookies) res.headers.append("set-cookie", c);
+    for (const c of [...sessionCookies(session.token, session.maxAge, request), ...clearCookies]) {
+      res.headers.append("set-cookie", c);
+    }
     return res;
   } catch {
     return fail("failed");
@@ -714,8 +717,9 @@ async function googleCallback(request: Request, env: CommentEnv): Promise<Respon
     const user = await findOrCreateExternal(env, "google", String(info.sub), info.name || info.given_name || "", email, "google");
     const session = await createSession(env.DB, user.id, request);
     const res = new Response(null, { status: 302, headers: { location: next } });
-    res.headers.append("set-cookie", sessionCookie(session.token, session.maxAge, request));
-    for (const c of clearCookies) res.headers.append("set-cookie", c);
+    for (const c of [...sessionCookies(session.token, session.maxAge, request), ...clearCookies]) {
+      res.headers.append("set-cookie", c);
+    }
     return res;
   } catch {
     return redirectWithCookies(`${next}${next.includes("?") ? "&" : "?"}login=google_failed`, clearCookies);
@@ -774,7 +778,7 @@ async function finishSso(request: Request, env: CommentEnv): Promise<Response> {
   }
   await env.DB.prepare("UPDATE sso_tickets SET used = 1 WHERE ticket = ?").bind(ticket).run();
   const { token, maxAge } = await createSession(env.DB, Number(row.user_id), request);
-  return redirectWithCookies(dest, [sessionCookie(token, maxAge, request)]);
+  return redirectWithCookies(dest, sessionCookies(token, maxAge, request));
 }
 
 export async function onRequestGet(context: Ctx): Promise<Response> {
@@ -810,13 +814,14 @@ export async function onRequestPost(context: Ctx): Promise<Response> {
   const action = String(body.action || "");
 
   if (action === "logout") {
-    const token = getCookie(request, COOKIE_NAME);
-    if (token) {
-      await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
+    // 同名 cookie 可能有多条（旧版 host-only + 新版带 Domain 的），全部作废
+    for (const token of getCookies(request, COOKIE_NAME)) {
+      if (token) await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
     }
-    return json({ ok: true, user: null }, 200, {
-      "set-cookie": sessionCookie("", 0, request),
-    });
+    const res = json({ ok: true, user: null });
+    // 清两条：host-only 残留 + 带 Domain 的
+    for (const c of sessionCookies("", 0, request)) res.headers.append("set-cookie", c);
+    return res;
   }
 
   if (action === "send-code") return sendCode(env, body);

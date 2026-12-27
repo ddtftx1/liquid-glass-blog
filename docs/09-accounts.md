@@ -71,6 +71,7 @@
   3. 那个域名校验票据（未用、未过期）→ `createSession` + 写本地 cookie（`Domain=<它的根域>`）→ 302 回 `next`
 - `sso-finish` 的 `next` 只放行白名单域名（`mydesktop2026.dpdns.org` / `mydesktop2025.dpdns.org` 及其子域），防开放跳转
 - admin 子域天然共享：`sessionCookie()` 依请求 host 取 `*.dpdns.org` 根域（`admin.mydesktop2026…` → `Domain=mydesktop2026.dpdns.org`）
+- ⚠️ **同名 cookie 遮蔽**（2026-12-27 修）：主域上可能同时留着旧版 host-only 的 `shijian_session` 和新版带 `Domain=` 的，浏览器两条都发，服务器 `getCookie()` 只读第一条 → 读到旧的/失效的就判成未登录（表现：admin 子域登录着，主域 `/api/auth` 返回 `user: null`，再登录也不生效）。修法：`getCookies()` 取全部同名值，`currentUser()` 逐个查 session 直到命中有效那条；登录响应用 `sessionCookies()` 先清一条 host-only 残留再写带 Domain 的新 cookie；`logout` 把全部同名 session 都删掉。
 - `sso_tickets` 建表：`npx wrangler d1 execute blog-comments --remote --file=db/migrate-2026-12-sso.sql`
 
 ## 环境变量（wrangler.toml `[vars]` 与 Pages secrets）

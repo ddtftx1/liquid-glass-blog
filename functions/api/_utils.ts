@@ -48,15 +48,29 @@ export function isOwnerName(env: CommentEnv, name: string): boolean {
   return !!name && name.trim().toLowerCase() === adminName;
 }
 
-export function getCookie(request: Request, name: string): string | null {
+/** 取所有同名 cookie 的值：主域上可能同时有旧版 host-only 残留和新版带 Domain 的，浏览器两个都会发来 */
+export function getCookies(request: Request, name: string): string[] {
   const header = request.headers.get("cookie") || "";
+  const out: string[] = [];
   for (const part of header.split(";")) {
     const idx = part.indexOf("=");
     if (idx < 0) continue;
     const key = part.slice(0, idx).trim();
-    if (key === name) return decodeURIComponent(part.slice(idx + 1).trim());
+    if (key === name) {
+      const raw = part.slice(idx + 1).trim();
+      try {
+        out.push(decodeURIComponent(raw));
+      } catch {
+        out.push(raw);
+      }
+    }
   }
-  return null;
+  return out;
+}
+
+export function getCookie(request: Request, name: string): string | null {
+  const all = getCookies(request, name);
+  return all.length ? all[0] : null;
 }
 
 /** 同一站点的主子域共用登录态：在 *.dpdns.org 下发的 cookie 带上对应的根域 Domain（如 mydesktop2026.dpdns.org / mydesktop2025.dpdns.org） */
@@ -74,6 +88,20 @@ export function sessionCookie(token: string, maxAgeSeconds: number, request: Req
     return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${domain}${secure}`;
   }
   return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${domain}${secure}`;
+}
+
+/**
+ * 一次登录要下发的全部 cookie：新 session（带 Domain，主子域共用）+ 顺手清掉旧版 host-only 同名残留。
+ * 不清的话浏览器会同时发两条同名 cookie，读的时候容易读到旧的那条。
+ */
+export function sessionCookies(token: string, maxAgeSeconds: number, request: Request): string[] {
+  const out: string[] = [];
+  const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
+  if (cookieDomain(request)) {
+    out.push(`${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
+  }
+  out.push(sessionCookie(token, maxAgeSeconds, request));
+  return out;
 }
 
 export function randomHex(bytes: number): string {
@@ -106,22 +134,26 @@ function timingSafeEqual(a: string, b: string): boolean {
 export { timingSafeEqual };
 
 export async function currentUser(request: Request, db: D1Database): Promise<SessionUser | null> {
-  const token = getCookie(request, COOKIE_NAME);
-  if (!token) return null;
-  const row = await db
-    .prepare(
-      `SELECT u.id AS id, u.name AS name, u.role AS role, s.expires_at AS expires_at
-         FROM sessions s JOIN users u ON u.id = s.user_id
-        WHERE s.token = ?`,
-    )
-    .bind(token)
-    .first<{ id: number; name: string; role: string; expires_at: number }>();
-  if (!row) return null;
-  if (Number(row.expires_at) < Date.now()) {
-    await db.prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
-    return null;
+  // 同名 cookie 可能有多个（旧版 host-only 残留 + 新版带 Domain 的），逐个试，直到找到有效 session
+  const tokens = getCookies(request, COOKIE_NAME);
+  for (const token of tokens) {
+    if (!token) continue;
+    const row = await db
+      .prepare(
+        `SELECT u.id AS id, u.name AS name, u.role AS role, s.expires_at AS expires_at
+           FROM sessions s JOIN users u ON u.id = s.user_id
+          WHERE s.token = ?`,
+      )
+      .bind(token)
+      .first<{ id: number; name: string; role: string; expires_at: number }>();
+    if (!row) continue;
+    if (Number(row.expires_at) < Date.now()) {
+      await db.prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
+      continue;
+    }
+    return { id: Number(row.id), name: row.name, role: row.role };
   }
-  return { id: Number(row.id), name: row.name, role: row.role };
+  return null;
 }
 
 export async function createSession(
