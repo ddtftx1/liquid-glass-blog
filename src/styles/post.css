@@ -17,6 +17,7 @@
   font-size: var(--fs-body);
   letter-spacing: 0.01em;
   text-align: start;
+  overflow-wrap: break-word;
 }
 
 .post__body > *:first-child { margin-top: 0; }
@@ -69,8 +70,35 @@
   padding: 0.12em 0.4em;
   font-family: var(--font-mono);
   font-size: 0.92em;
+  /* 长类名 / 长路径（ServiceManager.getService("srmi") 这种）要肯折行，不能顶出面板 */
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 .post__body hr { margin: 2.4em 0; border: 0; border-top: 1px solid var(--line-weak); }
+
+/* ── markdown 兼容补强：长链接、表格、直接贴进来的图、四级标题 ── */
+.post__body h4 { font-size: 1.05em; margin: 1.5em 0 0.4em; }
+.post__body a { overflow-wrap: anywhere; }
+.post__body img { max-width: 100%; height: auto; }
+.post__body table {
+  display: block;          /* 表格单独横向滚动，不撑破正文 */
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 1.6em 0;
+  font-size: 0.94em;
+}
+.post__body th,
+.post__body td {
+  padding: 8px 12px;
+  border: 1px solid var(--line-weak);
+  text-align: left;
+  vertical-align: top;
+}
+.post__body thead th { background: var(--surface-input); font-weight: 600; }
 
 /* 上一篇 / 下一篇 */
 .post__siblings {

@@ -294,6 +294,8 @@
 ```
 
 > 移动端选择：**隐藏 dock，换壁纸入口留在页脚**（所有页面都有「订阅 · 换壁纸」），面板数 = 3。
+>
+> 另有手机端性能降级（`glass.css` 末尾）：`@media (max-width: 767px)` 下 `main .panel` 关掉 `backdrop-filter`、改用 `--glass-fallback-bg-strong` 实底、`::before` 的 `mix-blend-mode` 改回 `normal`。低端机（Unisoc T616 这类）上，几千像素高的长文面板每帧重算 blur 太慢，浏览器只能按瓦片补帧（滚动时先空一块、再一块块补上）；固定不动的导航 / dock / 浮层照旧保留磨砂。
 
 ### 6.4 动效降级
 

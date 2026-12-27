@@ -75,3 +75,16 @@ html[data-theme="light"] .panel::before {
 html[data-theme="light"] .panel::after {
   background: linear-gradient(180deg, rgba(0,0,0,0) 78%, rgba(90,60,30,.06) 100%);
 }
+
+/* ── 手机端滚动性能：内容流里的大面板不做实时背景模糊 ──
+   低端机（如 Unisoc T616）上，一块几千像素高的 .panel 每帧重算 backdrop-filter 很慢，
+   浏览器只能按瓦片补帧：快速滚动时先空一块、再一块块补上，看着像 UI 正在慢慢渲染。
+   main 里的面板改用降级实底（不 blur），固定不动的导航 / dock / 浮层照旧保留磨砂。 */
+@media (max-width: 767px) {
+  main .panel {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--glass-fallback-bg-strong);
+  }
+  main .panel::before { mix-blend-mode: normal; }
+}
