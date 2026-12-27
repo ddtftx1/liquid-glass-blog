@@ -19,9 +19,9 @@ export function lockOverscroll(): void {
     (event) => {
       locked = false;
       if (event.touches.length !== 1) return;
-      // 弹层/评论编辑器等自己会滚动的区域不拦
+      // 弹层/评论编辑器/侧边栏抽屉/侧栏等自己会滚动的区域不拦
       const target = event.target as Element | null;
-      if (target?.closest("dialog, .atk-layer-wrap, textarea, input, select")) {
+      if (target?.closest("dialog, .atk-layer-wrap, .sidebar, .side, textarea, input, select")) {
         locked = true;
         return;
       }

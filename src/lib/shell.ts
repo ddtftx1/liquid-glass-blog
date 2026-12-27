@@ -144,8 +144,10 @@ function initSidebar(page: PageKey): void {
     if (a.dataset.nav === navKey) a.setAttribute("aria-current", "page");
   });
 
+  const panel = wrap.querySelector<HTMLElement>(".sidebar__panel");
   const open = (): void => {
     wrap.hidden = false;
+    if (panel) panel.scrollTop = 0; // 每次打开都从顶部开始（不然会停在上次滑到的位置）
     document.documentElement.classList.add("sidebar-open");
   };
   const close = (): void => {
