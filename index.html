@@ -37,26 +37,28 @@
     <!-- 面板：文章列表容器（行不是面板） -->
     <section class="list panel" id="list" data-panel aria-label="全部文章"></section>
 
-    <!-- 面板：侧栏（照 upxuu.com 的侧边栏：作者名片 + 创作日历 + 归档目录；手机上堆在列表下面） -->
-    <aside class="side panel" id="side" data-panel aria-label="侧栏">
-      <section class="side__who">
-        <img class="side__avatar" src="https://avatars.githubusercontent.com/u/308030053?v=4" alt="AdroitHare8579 的头像" width="64" height="64" loading="lazy" onerror="this.onerror=null;this.src='/avatar.svg'">
-        <p class="side__name">AdroitHare8579</p>
-        <p class="side__tagline">一个人的书房 · 写一点读书、排版和慢下来的事。</p>
-        <p class="side__links">
-          <a href="https://github.com/ddtftx1" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href="mailto:ddtftx1@outlook.com">邮箱</a>
-          <a href="/feed.xml">订阅</a>
-          <a href="https://github.com/ddtftx1/liquid-glass-blog" target="_blank" rel="noopener noreferrer">源码</a>
-        </p>
+    <!-- 侧栏：照 upxuu.com 做成三张各自悬浮的独立卡片（卡与卡之间留空隙露出壁纸） -->
+    <aside class="side" id="side" aria-label="侧栏">
+      <section class="side__card panel" data-panel aria-label="作者名片">
+        <div class="side__who">
+          <img class="side__avatar" src="https://avatars.githubusercontent.com/u/308030053?v=4" alt="AdroitHare8579 的头像" width="64" height="64" loading="lazy" onerror="this.onerror=null;this.src='/avatar.svg'">
+          <p class="side__name">AdroitHare8579</p>
+          <p class="side__tagline">一个人的书房 · 写一点读书、排版和慢下来的事。</p>
+          <p class="side__links">
+            <a href="https://github.com/ddtftx1" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="mailto:ddtftx1@outlook.com">邮箱</a>
+            <a href="/feed.xml">订阅</a>
+            <a href="https://github.com/ddtftx1/liquid-glass-blog" target="_blank" rel="noopener noreferrer">源码</a>
+          </p>
+        </div>
       </section>
 
-      <section class="side__block" aria-labelledby="side-cal-title">
+      <section class="side__card panel" data-panel aria-labelledby="side-cal-title">
         <h2 class="side__title" id="side-cal-title">创作日历</h2>
         <div id="side-cal"></div>
       </section>
 
-      <section class="side__block" aria-labelledby="side-arch-title">
+      <section class="side__card panel" data-panel aria-labelledby="side-arch-title">
         <h2 class="side__title" id="side-arch-title">归档目录</h2>
         <div id="side-arch"></div>
       </section>

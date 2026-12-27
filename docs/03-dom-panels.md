@@ -83,14 +83,17 @@
     </ol>
   </section>
 
-  <!-- 面板 4：侧栏（桌面在右侧栏；<1024px 堆在列表下面，照 upxuu 的侧边栏） -->
-  <aside class="side panel" id="side" data-panel aria-label="侧栏">
-    <section class="side__who">头像 + AdroitHare8579 + 一句话 + GitHub / 邮箱 / 订阅 / 源码</section>
-    <section class="side__block">
+  <!-- 面板 4/5/6：侧栏（三张各自悬浮的独立卡片，照 upxuu.com；卡间留 20px 缝露出壁纸）
+       桌面 sticky 在右列；<1024px 堆在列表下面。.side 只是纵向排列的容器，本身不是面板。 -->
+  <aside class="side" id="side" aria-label="侧栏">
+    <section class="side__card panel" data-panel aria-label="作者名片">
+      <div class="side__who">头像 + AdroitHare8579 + 一句话 + GitHub / 邮箱 / 订阅 / 源码</div>
+    </section>
+    <section class="side__card panel" data-panel>
       <h2 class="side__title">创作日历</h2>
       <div id="side-cal">…日历（有文章的日期带点，点日期看当天文章，可翻月）…</div>
     </section>
-    <section class="side__block">
+    <section class="side__card panel" data-panel>
       <h2 class="side__title">归档目录</h2>
       <div id="side-arch">…按年月折叠的文章列表…</div>
     </section>
@@ -98,7 +101,8 @@
 </main>
 ```
 
-首页可见面板数：**导航 + 首篇 + 列表 + 侧栏 + dock = 5**（桌面 / 移动都是 5，移动端侧栏堆在列表下面）。
+首页可见面板数：**导航 + 刊头 + 首篇 + 列表 + 侧栏 3 张卡 + dock = 8（桌面）/ 7（移动，dock 隐藏）**。
+> 侧栏拆成 3 张卡是照 upxuu.com 的「悬浮卡片」样式做的，面板数因此超出本文档原先的 ≤6 上限 —— 是有意的取舍：3 张卡都是小面积、总模糊面积和原来一块大面板相当，实测滚动不掉帧。若以后觉得掉帧，优先合并「日历 + 归档」两张。
 
 ### 布局（CSS Grid）
 
@@ -221,19 +225,22 @@
 | 1 | 顶部导航胶囊 | `.nav.panel` | 全部 | pill | 默认 | ✅ | ✅ |
 | 2 | 首篇卡片 | `.hero.panel` | 首页 | card | strong | ✅ | ✅ |
 | 3 | 文章列表容器 | `.list.panel` | 首页 | card | 默认 | ✅ | ✅ |
-| 4 | 侧栏 | `.side.panel` | 首页 | card | 默认 | ✅ | ✅（堆在列表下） |
+| 4 | 侧栏 · 作者名片 | `.side__card.panel` | 首页 | card | 默认 | ✅ | ✅（堆在列表下） |
+| 4b | 侧栏 · 创作日历 | `.side__card.panel` | 首页 | card | 默认 | ✅ | ✅ |
+| 4c | 侧栏 · 归档目录 | `.side__card.panel` | 首页 | card | 默认 | ✅ | ✅ |
 | 5 | 文章正文大面板 | `.post.panel` | 文章页 | panel | strong | ✅ | ✅ |
 | 6 | 评论区外层 | `.comments.panel` | 文章页 | card | 默认 | ✅ | ✅ |
 | 7 | 关于面板 | `.about.panel` | 关于页 | panel | strong | ✅ | ✅ |
 | 8 | 底部 dock | `.dock.panel` | 全部 | pill | 默认 | ✅ | ✅（缩小） |
 | 9 | 壁纸弹层 | `.wallpaper-sheet.panel` | 按需 | panel | strong | 打开时 | 打开时 |
 
-**每页实际可见最多 6 个（桌面）/ 5 个（移动）** —— 首页正好 5 / 5，文章页 4，关于页 3。
+**首页可见面板数：导航 + 刊头 + 首篇 + 列表 + 侧栏 3 张卡 + dock = 8（桌面）/ 7（移动，dock 隐藏）**；文章页 4，关于页 3。
+（侧栏照 upxuu 拆成 3 张悬浮卡是有意超出原 ≤6 上限，见上面说明。）
 
 ### 绝不允许加 `.panel` 的东西
 
 - 列表里的每一条文章行（用 `border-top: 1px solid var(--line-weak)` 分隔）
-- 侧栏里的每个块、每一条元信息
+- 侧栏卡片内部的每个块（日历格、归档条目、链接），只有卡片外层是 `.panel`
 - 评论列表里的每条评论、每条回复（用 `--surface-input` + 1px 边框 + 无 blur）
 - 标签、徽章、按钮（用 `--accent-weak`/`--glass-bg` + 1px 边框 + 无 blur）
 - 输入框（用 `--surface-input` + 1px 边框 + 无 blur）

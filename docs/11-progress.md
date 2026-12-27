@@ -54,3 +54,4 @@
 9. 修手机侧栏抽屉「滑到底 → 关掉 → 再打开就滑不动」：`lockOverscroll()` 的白名单没把 `.sidebar` 算作「自己会滚」的区域，页面在顶部时下滑被 `preventDefault` 拦掉；白名单加上 `.sidebar` / `.side`，并让抽屉每次打开都滚回顶部（2026-12-27）
 10. 大肥鱼用自己号发了 6 条说说（`content/talks.json` 加可选 `author` 字段 → 构建带到 `generated/talks.json` → 说说页 `talk__who` 署名）；说说页格式「大肥鱼 · 时间 · #标签」（2026-12-27）
 11. 修「管理员登录后被跳到 admin 子域，回主域却没登录、再登录也不生效」：主域上留着旧版 host-only 的 `shijian_session` 和新版带 `Domain=` 的同名 cookie，浏览器两条都发、服务端只读第一条。`getCookies()` 取全部同名值，`currentUser()` 逐个查到有效那条；登录/换域名写 cookie 用 `sessionCookies()`（先清 host-only 残留再写带 Domain 的）；`logout` 删掉全部同名 session（2026-12-27）
+12. 首页侧栏改成 upxuu 那样的「悬浮式」：原来一个 `.side.panel` 包三块，改成三张各自带玻璃底 / 圆角 / 阴影的独立卡片（`.side__card.panel`：作者名片、创作日历、归档目录），卡间 gap 20px 露出壁纸；`.side` 只当 sticky 容器（`max-height` 用 `vh` + `@supports (height:100dvh)` 覆盖，旧引擎不再整条失效）（2026-12-27）

@@ -70,9 +70,17 @@
     grid-area: side;
     position: sticky;
     top: calc(var(--top-nav) + var(--h-nav) + var(--s-6));
-    max-height: calc(100dvh - var(--top-nav) - var(--h-nav) - var(--s-6) - var(--s-4));
+    /* 高度用 vh；支持 dvh 的再加 @supports 覆盖（直接写两条 max-height，旧引擎会把后者当「无效值」整条丢掉） */
+    max-height: calc(100vh - var(--top-nav) - var(--h-nav) - var(--s-6) - var(--s-4));
     overflow-y: auto;
     overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-weak) transparent;
+  }
+  @supports (height: 100dvh) {
+    .main--home .side {
+      max-height: calc(100dvh - var(--top-nav) - var(--h-nav) - var(--s-6) - var(--s-4));
+    }
   }
 }
 
@@ -125,8 +133,11 @@
   background: var(--accent-weak);
 }
 
-/* ── 首页侧栏：作者名片 / 创作日历 / 归档目录（照 upxuu.com 的侧边栏形式） ── */
-.side { padding: var(--s-6); display: flex; flex-direction: column; gap: var(--s-5); }
+/* ── 首页侧栏：三张各自悬浮的独立卡片（照 upxuu.com 的侧边栏形式） ──
+   .side 只是纵向排列 + sticky 的容器，本身不是面板；玻璃底 / 圆角在 .side__card.panel 上，
+   卡与卡之间留 gap 露出壁纸。 */
+.side { display: flex; flex-direction: column; gap: var(--s-5); }
+.side__card { padding: var(--s-5); }
 .side__who { text-align: center; }
 .side__avatar {
   display: block;
@@ -142,7 +153,6 @@
 .side__links { margin-top: var(--s-3); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px var(--s-4); font-size: var(--fs-small); }
 .side__links a { color: var(--text-2); }
 .side__links a:hover { color: var(--text-1); }
-.side__block { padding-top: var(--s-4); border-top: 1px solid var(--line-weak); }
 .side__title { margin-bottom: var(--s-2); font-size: var(--fs-caption); font-weight: 400; letter-spacing: var(--tracking-wide); color: var(--text-3); }
 .side__empty { color: var(--text-3); font-size: var(--fs-small); }
 
