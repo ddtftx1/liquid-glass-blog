@@ -21,6 +21,8 @@ ADMIN_EMAIL = "ddtftx1@outlook.com"
 ADMIN_GITHUB = "ddtftx1"
 CF_ACCOUNT_ID = "bb3d2dd55aa11259d52e7c69791d3c36"
 MAIL_FROM = "noreply@mydesktop2026.dpdns.org"
-# GitHub 登录走设备码流程，只需要 client_id（默认用 GitHub CLI 的公开 client_id，换成自己的 OAuth App 也行）
+# GitHub 登录：配了 GITHUB_CLIENT_SECRET（Pages secret）就走 OAuth 授权码跳转（在 GitHub 建 OAuth App，callback 填
+#   https://mydesktop2026.dpdns.org/api/auth?action=github-callback，client id 填这里）；
+# 没配 secret 就退回设备码流程（默认用 GitHub CLI 的公开 client_id）
 GITHUB_CLIENT_ID = "178c6fc778ccc68e1d6a"
 # Google 登录需要在项目里配 GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET（secret），配了才会显示按钮

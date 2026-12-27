@@ -207,7 +207,7 @@ npx wrangler pages deploy dist --project-name 1 --branch main   # 需要 CLOUDFL
   ```
 - 缓存 / 安全头：`public/_headers`（构建后落在 `dist/_headers`）
 - Pages 默认会把 `/post.html` 308 到 `/post`（query 保留），站内链接写 `/post.html?slug=…` 没问题
-- `wrangler.toml` 的 `[vars]`：`SITE_URL`、`ADMIN_HOST`、`ADMIN_NAME`、`ADMIN_EMAIL`、`ADMIN_GITHUB`、`CF_ACCOUNT_ID`、`MAIL_FROM`、`GITHUB_CLIENT_ID`；secrets 用 `wrangler pages secret put` 配（`CLOUDFLARE_API_TOKEN`、可选 `RESEND_API_KEY`、可选 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`）
+- `wrangler.toml` 的 `[vars]`：`SITE_URL`、`ADMIN_HOST`、`ADMIN_NAME`、`ADMIN_EMAIL`、`ADMIN_GITHUB`、`CF_ACCOUNT_ID`、`MAIL_FROM`、`GITHUB_CLIENT_ID`；secrets 用 `wrangler pages secret put` 配（`CLOUDFLARE_API_TOKEN`、`GITHUB_CLIENT_SECRET`、可选 `RESEND_API_KEY`、可选 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`）
 - Termux 上 wrangler 要 workerd 平台补丁：`export NODE_OPTIONS="--require ~/tmp/linuxplatform.cjs"`（`scripts/publish.sh` 已处理）
 
 **备选：Vercel**：导入本仓库，Build Command `npm run build`、Output `dist`（`vercel.json` 已配）。Vercel 环境变量里填 `.env.example` 的 `VITE_*` 与 `UNSPLASH_ACCESS_KEY` / `WALLHAVEN_API_KEY`、`SITE_URL`。注意账号 / 评论接口是 Pages Functions，Vercel 上只有壁纸和静态页；要评论得迁 Functions 或换回 Cloudflare Pages。
