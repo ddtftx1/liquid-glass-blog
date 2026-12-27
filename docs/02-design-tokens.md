@@ -221,6 +221,7 @@
 | `--dur-base` | `240ms` | 展开、淡入 |
 | `--dur-wallpaper` | `600ms` | 壁纸淡入 |
 | `--hover-lift` | `translateY(-2px)` | 卡片悬停（**1 卡片 2px，禁止弹跳**） |
+| 点按反馈 | `:active` → `scale(.97)` + `opacity .72`（90ms） | 所有 `a` / `button` / `summary` / `label` / `[role]`；`-webkit-tap-highlight-color: transparent` 关掉手机浏览器默认的蓝色高亮块，文字链接按下变焦糖色 |
 
 ## 8. 层级 z-index（固定，不许临时加数）
 

@@ -5,6 +5,9 @@ html {
   color-scheme: dark;
   height: 100%;
   -webkit-text-size-adjust: 100%;
+  /* 关掉手机浏览器 / WebView 点可交互元素时盖上去的默认蓝色高亮块
+     （-webkit-tap-highlight-color 会继承给全站）；点击反馈改用下面自己的 :active 样式 */
+  -webkit-tap-highlight-color: transparent;
   /* 关键：关掉浏览器的「下拉回弹 / 越界拉伸」。
      否则在 Android Chrome / Edge 里，拉到页面最顶上会把整页（包括 fixed 的壁纸层）一起拉伸，
      壁纸跟着变形。设成 none 后越界时不回弹，壁纸永远保持原样。 */
@@ -66,6 +69,22 @@ time { font-variant-numeric: tabular-nums; }
   outline-offset: 2px;
   border-radius: 4px;
 }
+/* 点按 / 鼠标点出来的焦点不画框（只给键盘的 :focus-visible 留） */
+:focus:not(:focus-visible) { outline: none; }
+
+/* ── 自己的点击反馈（替代浏览器那圈蓝色高亮框） ──
+   手机浏览器 / WebView 点 a、button 时会盖一块默认高亮（上面的 html 已关掉）。
+   按下（:active）时：轻微缩一下 + 暖色淡一下，松开立刻回弹；只动 transform / opacity，不挪布局。
+   文字链接（inline 元素缩不了）按下改焦糖色。 */
+:where(a, button, summary, label, select, [role="button"], [role="tab"]) {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 90ms var(--ease-out), opacity 90ms var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+:where(a, button, summary, label, select, [role="button"], [role="tab"]):active {
+  opacity: .72;
+  transform: scale(.97);
+}
+a:active { color: var(--accent); }
 
 ::selection {
   background: var(--accent);
