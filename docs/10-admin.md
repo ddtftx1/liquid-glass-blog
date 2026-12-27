@@ -59,7 +59,7 @@ CREATE TABLE posts (
 CREATE TABLE media (
   id TEXT PRIMARY KEY,           -- 16 位 hex（randomHex(8)）
   name TEXT NOT NULL DEFAULT '', -- 原始文件名（只做记录）
-  mime TEXT NOT NULL,            -- image/jpeg | png | webp | gif | avif
+  mime TEXT NOT NULL,            -- image/jpeg | png | webp | gif | avif | svg+xml
   size INTEGER NOT NULL,         -- 解码后的字节数
   data TEXT NOT NULL,            -- base64
   created_at TEXT NOT NULL
@@ -70,12 +70,12 @@ CREATE TABLE media (
 
 | 方法 | 请求 | 说明 |
 | --- | --- | --- |
-| POST | `{ name?, type, data }` | `data` 传 base64 或 data URL；仅管理员；只收 JPG / PNG / WebP / GIF / AVIF；解码后 ≤ 1.4MB → `{ ok, id, url: "/api/media?id=…", size, mime }` |
-| GET | `?id=xxxxxxxxxxxxxxxx` | 图片字节；`content-type` 为存的 mime、`cache-control: public, max-age=31536000, immutable` + ETag（`If-None-Match` 304）；id 不存在 404 |
+| POST | `{ name?, type, data }` | `data` 传 base64 或 data URL；仅管理员；只收 JPG / PNG / WebP / GIF / AVIF / SVG；解码后 ≤ 1.4MB → `{ ok, id, url: "/api/media?id=…", size, mime }` |
+| GET | `?id=xxxxxxxxxxxxxxxx` | 图片字节；`content-type` 为存的 mime、`cache-control: public, max-age=31536000, immutable` + ETag（`If-None-Match` 304）；SVG 会额外带 `content-security-policy: default-src 'none'; …` 防脚本；id 不存在 404 |
 | DELETE | `?id=xxx` | 删除（仅管理员） |
 
 - 为什么存 D1 而不是 R2：不用额外开服务；D1 单行上限 2MB，base64 存 ≤ 1.4MB 的图没问题（免费库 500MB）
-- 编辑器上传时浏览器端先压：`createImageBitmap` → canvas 居中裁成 1200×630（纸色 `#f6f2e9` 打底）→ JPEG（质量从 0.86 起按需降，直到 ≤1MB）→ data URL → `POST /api/media`
+- 编辑器上传时浏览器端先压：`createImageBitmap` → canvas 居中裁成 1200×630（纸色 `#f6f2e9` 打底）→ JPEG（质量从 0.86 起按需降，直到 ≤1MB）→ data URL → `POST /api/media`；**SVG 封面走另一条路**：`isSvgFile()` 识别（`type === image/svg+xml` 或文件名为 `.svg`）→ `readSvgCover()` 读成 data URL、确认内容里有 `<svg>` → 以 `image/svg+xml` 原样 `POST /api/media`（≤1.3MB，矢量不糊；封面 `<img>` 有 `aspect-ratio: 1200/630; object-fit: cover`，尺寸不合也会被居中裁好）
 - 上传成功后 `cover` 写成 `/api/media?id=…`，再照常点保存（`POST /api/posts`）；`cover` 仍是普通字符串字段，手填 `/covers/*.svg` 或外链照旧
 - 换封面重新上传即可；旧图不会自动删（可 `DELETE /api/media?id=`）
 

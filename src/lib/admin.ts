@@ -148,10 +148,36 @@ export function mountAdmin(): void {
     return { dataUrl, mime: "image/jpeg" };
   }
 
+  function isSvgFile(file: File): boolean {
+    if (file.type) return file.type === "image/svg+xml";
+    return /\.svg$/i.test(file.name);
+  }
+
+  /** SVG 封面原样上传（矢量不糊）：读成 data URL，确认里面真的有 <svg> */
+  async function readSvgCover(file: File): Promise<{ dataUrl: string; mime: string }> {
+    if (file.size > 1_350_000) throw new Error("SVG 太大了，1.3MB 以内再传");
+    const raw = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error("读取 SVG 失败"));
+      reader.readAsDataURL(file);
+    });
+    const comma = raw.indexOf(",");
+    const b64 = comma >= 0 ? raw.slice(comma + 1) : raw;
+    let text = "";
+    try {
+      text = atob(b64);
+    } catch {
+      throw new Error("SVG 文件坏了，读不出来");
+    }
+    if (!/<svg[\s>]/i.test(text)) throw new Error("这个 .svg 里没有 <svg> 内容");
+    return { dataUrl: `data:image/svg+xml;base64,${b64}`, mime: "image/svg+xml" };
+  }
+
   async function uploadCover(file: File): Promise<void> {
     if (!draft) return;
-    if (!file.type.startsWith("image/")) {
-      setNotice("挑一个图片文件（JPG / PNG / WebP）");
+    if (!file.type.startsWith("image/") && !isSvgFile(file)) {
+      setNotice("挑一个图片文件（JPG / PNG / WebP / GIF / AVIF / SVG）");
       render();
       return;
     }
@@ -164,7 +190,7 @@ export function mountAdmin(): void {
     setNotice("正在上传封面…", "");
     render();
     try {
-      const { dataUrl, mime } = await compressCover(file);
+      const { dataUrl, mime } = isSvgFile(file) ? await readSvgCover(file) : await compressCover(file);
       const res = await api("/api/media", {
         method: "POST",
         body: JSON.stringify({ name: file.name, type: mime, data: dataUrl }),
@@ -283,11 +309,11 @@ export function mountAdmin(): void {
             <input class="admin__input" name="cover" type="text" placeholder="/covers/xxx.svg 或 https://…" value="${escapeHtml(d.cover)}">
             <div class="admin__cover-actions">
               <label class="admin__btn admin__btn--small admin__upload">上传图片
-                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" data-cover-file hidden>
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/svg+xml,.svg" data-cover-file hidden>
               </label>
               <button class="admin__btn admin__btn--small" type="button" data-action="cover-clear"${d.cover ? "" : " disabled"}>清除封面</button>
             </div>
-            <p class="admin__hint">上传会自动居中裁成 1200×630 的 JPEG 存到站内；换封面重新上传就行，保存后生效。</p>
+            <p class="admin__hint">上传的位图会自动居中裁成 1200×630 的 JPEG，SVG 原样存（矢量不糊），都存到站内；换封面重新上传就行，保存后生效。</p>
           </div>
         </div>
       </div>

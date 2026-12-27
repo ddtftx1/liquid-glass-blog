@@ -22,7 +22,7 @@ interface MediaRow {
   created_at: string;
 }
 
-const MIME_OK = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
+const MIME_OK = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/svg+xml"]);
 const MAX_BYTES = 1_400_000;
 const MAX_BASE64_CHARS = 1_900_000;
 const ID_RE = /^[a-f0-9]{16}$/;
@@ -59,6 +59,10 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
     "cache-control": "public, max-age=31536000, immutable",
     etag,
   });
+  // SVG 是原样存的：加一条 CSP，直接把 /api/media?id=… 打开时里面就算带了脚本也不会跑（<img> 里本来就不跑）
+  if (row.mime === "image/svg+xml") {
+    headers.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+  }
   if (request.headers.get("if-none-match") === etag) {
     return new Response(null, { status: 304, headers });
   }
@@ -85,7 +89,7 @@ export async function onRequestPost(context: Ctx): Promise<Response> {
     if (m[1]) mime = m[1].toLowerCase();
     raw = raw.slice(m[0].length);
   }
-  if (!MIME_OK.has(mime)) return jsonError("只收 JPG / PNG / WebP / GIF / AVIF 图片");
+  if (!MIME_OK.has(mime)) return jsonError("只收 JPG / PNG / WebP / GIF / AVIF / SVG 图片");
   raw = raw.replace(/\s+/g, "");
   if (!raw || !/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) return jsonError("图片数据不对");
   if (raw.length > MAX_BASE64_CHARS) return jsonError("图片太大了，压缩到 1.4MB 以内再传");
