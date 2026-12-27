@@ -83,16 +83,22 @@
     </ol>
   </section>
 
-  <!-- 面板 4：侧栏（≥1024px 才显示） -->
-  <aside class="side panel" data-panel aria-label="关于">
-    <h2 class="side__title">书房</h2>
-    <p>写一点读书、排版和慢下来的事。</p>
-    <p class="side__weak">在写：……<br>在读：……</p>
+  <!-- 面板 4：侧栏（桌面在右侧栏；<1024px 堆在列表下面，照 upxuu 的侧边栏） -->
+  <aside class="side panel" id="side" data-panel aria-label="侧栏">
+    <section class="side__who">头像 + AdroitHare8579 + 一句话 + GitHub / 邮箱 / 订阅 / 源码</section>
+    <section class="side__block">
+      <h2 class="side__title">创作日历</h2>
+      <div id="side-cal">…日历（有文章的日期带点，点日期看当天文章，可翻月）…</div>
+    </section>
+    <section class="side__block">
+      <h2 class="side__title">归档目录</h2>
+      <div id="side-arch">…按年月折叠的文章列表…</div>
+    </section>
   </aside>
 </main>
 ```
 
-首页可见面板数：**导航 + 首篇 + 列表 + 侧栏 + dock = 5**（桌面），移动端隐藏侧栏 = **4**。
+首页可见面板数：**导航 + 首篇 + 列表 + 侧栏 + dock = 5**（桌面 / 移动都是 5，移动端侧栏堆在列表下面）。
 
 ### 布局（CSS Grid）
 
@@ -104,7 +110,7 @@
   │    list               │   side（sticky）    │
   └────────────────────────────────────────────┘
   ┌──────── 底部 dock 居中 ────────┐
-移动 <1024px：单列，侧栏隐藏（内容挪到关于页）。
+移动 <1024px：单列，侧栏堆到文章列表下面（和 upxuu 一样，不再隐藏）。
 
 .grid {
   display: grid;
@@ -215,14 +221,14 @@
 | 1 | 顶部导航胶囊 | `.nav.panel` | 全部 | pill | 默认 | ✅ | ✅ |
 | 2 | 首篇卡片 | `.hero.panel` | 首页 | card | strong | ✅ | ✅ |
 | 3 | 文章列表容器 | `.list.panel` | 首页 | card | 默认 | ✅ | ✅ |
-| 4 | 侧栏 | `.side.panel` | 首页 | card | 默认 | ✅ | ❌ 隐藏 |
+| 4 | 侧栏 | `.side.panel` | 首页 | card | 默认 | ✅ | ✅（堆在列表下） |
 | 5 | 文章正文大面板 | `.post.panel` | 文章页 | panel | strong | ✅ | ✅ |
 | 6 | 评论区外层 | `.comments.panel` | 文章页 | card | 默认 | ✅ | ✅ |
 | 7 | 关于面板 | `.about.panel` | 关于页 | panel | strong | ✅ | ✅ |
 | 8 | 底部 dock | `.dock.panel` | 全部 | pill | 默认 | ✅ | ✅（缩小） |
 | 9 | 壁纸弹层 | `.wallpaper-sheet.panel` | 按需 | panel | strong | 打开时 | 打开时 |
 
-**每页实际可见最多 6 个（桌面）/ 4 个（移动）** —— 首页正好 5 / 4，文章页 4，关于页 3。
+**每页实际可见最多 6 个（桌面）/ 5 个（移动）** —— 首页正好 5 / 5，文章页 4，关于页 3。
 
 ### 绝不允许加 `.panel` 的东西
 

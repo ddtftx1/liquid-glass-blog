@@ -9,6 +9,7 @@ import { escapeHtml } from "./lib/dom";
 import { postUrl, type Post } from "./lib/posts";
 import { getAllPosts } from "./lib/dynamic-posts";
 import { initCommon } from "./lib/boot";
+import { initSideWidgets } from "./lib/side-widgets";
 
 function renderHero(list: Post[]): void {
   const hero = document.getElementById("hero");
@@ -68,6 +69,7 @@ async function init(): Promise<void> {
   const list = await getAllPosts();
   renderHero(list);
   renderList(list);
+  initSideWidgets(list);
 }
 
 void init();

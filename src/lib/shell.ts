@@ -100,7 +100,13 @@ function initSidebar(page: PageKey): void {
     <div class="sidebar__scrim" data-sidebar-close></div>
     <aside class="sidebar__panel" role="dialog" aria-modal="true" aria-label="菜单">
       <header class="sidebar__head">
-        <p class="sidebar__eyebrow">菜单</p>
+        <div class="sidebar__who">
+          <img class="sidebar__avatar" src="https://avatars.githubusercontent.com/u/308030053?v=4" alt="" width="36" height="36" loading="lazy" onerror="this.onerror=null;this.src='/avatar.svg'">
+          <div>
+            <p class="sidebar__name">AdroitHare8579</p>
+            <p class="sidebar__eyebrow">一个人的书房</p>
+          </div>
+        </div>
         <button class="sidebar__close" type="button" data-sidebar-close aria-label="关闭">×</button>
       </header>
       <div class="sidebar__body">

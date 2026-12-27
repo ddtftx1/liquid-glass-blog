@@ -70,12 +70,13 @@
     grid-area: side;
     position: sticky;
     top: calc(var(--top-nav) + var(--h-nav) + var(--s-6));
+    max-height: calc(100dvh - var(--top-nav) - var(--h-nav) - var(--s-6) - var(--s-4));
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 
-@media (max-width: 1023px) {
-  .side { display: none; }
-}
+/* <1024px：不再隐藏侧栏，照 upxuu 的做法堆在文章列表下面 */
 
 /* ── 首篇大卡片 ── */
 .hero { padding: var(--s-8); }
@@ -124,13 +125,94 @@
   background: var(--accent-weak);
 }
 
-/* ── 侧栏 ── */
-.side { padding: var(--s-6); }
-.side__title { font-size: 18px; margin-bottom: var(--s-3); }
-.side p { font-size: var(--fs-small); color: var(--text-2); line-height: 1.7; }
-.side p + p { margin-top: var(--s-3); }
-.side__weak { color: var(--text-3); }
-.side__weak a { color: var(--text-2); }
+/* ── 首页侧栏：作者名片 / 创作日历 / 归档目录（照 upxuu.com 的侧边栏形式） ── */
+.side { padding: var(--s-6); display: flex; flex-direction: column; gap: var(--s-5); }
+.side__who { text-align: center; }
+.side__avatar {
+  display: block;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto var(--s-3);
+  border-radius: 50%;
+  border: 1px solid var(--glass-border-weak);
+  object-fit: cover;
+}
+.side__name { font-size: 17px; letter-spacing: .02em; color: var(--text-1); }
+.side__tagline { margin-top: var(--s-2); color: var(--text-3); font-size: var(--fs-small); line-height: 1.7; }
+.side__links { margin-top: var(--s-3); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px var(--s-4); font-size: var(--fs-small); }
+.side__links a { color: var(--text-2); }
+.side__links a:hover { color: var(--text-1); }
+.side__block { padding-top: var(--s-4); border-top: 1px solid var(--line-weak); }
+.side__title { margin-bottom: var(--s-2); font-size: var(--fs-caption); font-weight: 400; letter-spacing: var(--tracking-wide); color: var(--text-3); }
+.side__empty { color: var(--text-3); font-size: var(--fs-small); }
+
+/* 创作日历 */
+.cal__bar { display: flex; align-items: center; justify-content: space-between; }
+.cal__month { font-size: var(--fs-small); letter-spacing: .08em; color: var(--text-1); }
+.cal__nav {
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.cal__nav:hover { color: var(--text-1); background: var(--accent-weak); }
+.cal__week { display: grid; grid-template-columns: repeat(7, 1fr); margin: var(--s-2) 0 2px; text-align: center; font-size: 11px; color: var(--text-3); }
+.cal__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.cal__day {
+  position: relative;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+}
+.cal__day--blank { visibility: hidden; }
+.cal__day--has { cursor: pointer; color: var(--text-1); }
+.cal__day--has::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.cal__day--has:hover { background: var(--accent-weak); }
+.cal__day--has[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.cal__day--has[aria-pressed="true"]::after { background: #fff; }
+.cal__day--today { box-shadow: inset 0 0 0 1px var(--line-weak); }
+.cal__posts { margin-top: var(--s-3); padding-top: var(--s-3); border-top: 1px dashed var(--line-weak); display: grid; gap: var(--s-3); }
+.cal__posts[hidden] { display: none; }
+.cal__post { display: block; text-decoration: none; }
+.cal__post-title { display: block; font-size: var(--fs-small); color: var(--text-1); }
+.cal__post:hover .cal__post-title { text-decoration: underline; text-underline-offset: .2em; }
+.cal__post-sum { display: block; margin-top: 2px; color: var(--text-3); font-size: 12px; line-height: 1.55; }
+
+/* 归档目录 */
+.arch + .arch { margin-top: var(--s-2); }
+.arch__head { display: flex; align-items: center; gap: var(--s-2); padding: 4px 0; cursor: pointer; list-style: none; color: var(--text-2); font-size: var(--fs-small); }
+.arch__head::-webkit-details-marker { display: none; }
+.arch__head::before { content: "▸"; font-size: 10px; color: var(--text-3); transition: transform .18s var(--ease-out); }
+.arch[open] > .arch__head::before { transform: rotate(90deg); }
+.arch__head:hover { color: var(--text-1); }
+.arch__n { margin-left: auto; color: var(--text-3); font-size: 12px; }
+.arch__posts { margin: var(--s-1) 0 0; padding-left: 14px; border-left: 1px dashed var(--line-weak); display: grid; gap: 2px; }
+.arch__posts a { display: block; padding: 4px 0; color: var(--text-2); font-size: 12px; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arch__posts a:hover { color: var(--text-1); }
+.arch__posts time { margin-right: 6px; color: var(--text-3); font-family: var(--font-mono); font-size: 11px; }
 
 /* ── 底部 dock ── */
 .dock {
@@ -492,6 +574,16 @@ html.wpview-open { overflow: hidden; }
   padding-bottom: var(--s-4);
   border-bottom: 1px solid var(--line-weak);
 }
+.sidebar__who { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+.sidebar__avatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-border-weak);
+  object-fit: cover;
+}
+.sidebar__name { font-size: 15px; color: var(--text-1); }
 .sidebar__eyebrow {
   font-size: var(--fs-caption);
   letter-spacing: var(--tracking-wide);
