@@ -66,6 +66,17 @@ function normalizeEmail(raw: unknown): string {
   return String(raw ?? "").trim().toLowerCase();
 }
 
+/**
+ * next 只许站内相对路径。除了必须单斜杠开头、不能 // 开头，
+ * 还要挡掉反斜杠和控制字符：浏览器把 "/\evil.com" 当成 "//evil.com"（开放重定向）。
+ */
+function safeNextPath(raw: unknown): string {
+  const value = String(raw ?? "").trim();
+  if (!value.startsWith("/") || value.startsWith("//")) return "/";
+  if (/[\\\u0000-\u001f]/.test(value)) return "/";
+  return value;
+}
+
 function validEmail(email: string): boolean {
   return email.length <= 254 && EMAIL_RE.test(email);
 }
@@ -122,15 +133,23 @@ function loginResponse(request: Request, user: SessionUser, token: string, maxAg
   return res;
 }
 
-/** 验证邮箱验证码（最新一条未用的），成功就标记 used */
-async function consumeCode(db: D1Database, emailKey: string, code: string): Promise<"ok" | "bad" | "expired"> {
+/** 验证邮箱验证码（最新一条未用的），成功就标记 used；错 5 次这条码直接作废（防穷举 6 位数字） */
+const CODE_MAX_TRIES = 5;
+async function consumeCode(db: D1Database, emailKey: string, code: string): Promise<"ok" | "bad" | "expired" | "locked"> {
   const row = await db
-    .prepare("SELECT id, code, expires_at FROM email_codes WHERE email_key = ? AND used = 0 ORDER BY id DESC LIMIT 1")
+    .prepare("SELECT id, code, expires_at, tries FROM email_codes WHERE email_key = ? AND used = 0 ORDER BY id DESC LIMIT 1")
     .bind(emailKey)
-    .first<{ id: number; code: string; expires_at: number }>();
+    .first<{ id: number; code: string; expires_at: number; tries: number }>();
   if (!row) return "bad";
   if (Number(row.expires_at) < Date.now()) return "expired";
-  if (!timingSafeEqual(code.trim(), String(row.code))) return "bad";
+  if (Number(row.tries) >= CODE_MAX_TRIES) {
+    await db.prepare("UPDATE email_codes SET used = 1 WHERE id = ?").bind(row.id).run();
+    return "locked";
+  }
+  if (!timingSafeEqual(code.trim(), String(row.code))) {
+    await db.prepare("UPDATE email_codes SET tries = tries + 1 WHERE id = ?").bind(row.id).run();
+    return "bad";
+  }
   await db.prepare("UPDATE email_codes SET used = 1 WHERE id = ?").bind(row.id).run();
   return "ok";
 }
@@ -195,6 +214,7 @@ async function verifyEmailCode(request: Request, env: CommentEnv, body: Record<s
   const db = env.DB;
   const status = await consumeCode(db, email, code);
   if (status === "expired") return jsonError("验证码过期了，再发一封吧", 400);
+  if (status === "locked") return jsonError("这条验证码错太多次，已作废，再发一封吧", 400);
   if (status !== "ok") return jsonError("验证码不对，再看看邮件", 400);
 
   const existing = await db
@@ -277,6 +297,7 @@ async function bindEmail(request: Request, env: CommentEnv, body: Record<string,
 
   const status = await consumeCode(db, email, code);
   if (status === "expired") return jsonError("验证码过期了，再发一封吧", 400);
+  if (status === "locked") return jsonError("这条验证码错太多次，已作废，再发一封吧", 400);
   if (status !== "ok") return jsonError("验证码不对，再看看邮件", 400);
 
   const row = await db
@@ -621,7 +642,7 @@ function googleStart(request: Request, env: CommentEnv): Response {
   if (!clientId || !env.GOOGLE_CLIENT_SECRET) return jsonError("Google 登录还没配置", 400);
   const url0 = new URL(request.url);
   const nextRaw = url0.searchParams.get("next") || "/";
-  const next = nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/";
+  const next = safeNextPath(nextRaw);
   const state = randomHex(16);
   const redirectUri = `${siteOrigin(env, request)}/api/auth?action=google-callback`;
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
@@ -647,7 +668,7 @@ function googleStartWithNext(request: Request, env: CommentEnv): Response {
   if (base.status !== 302) return base;
   const url0 = new URL(request.url);
   const nextRaw = url0.searchParams.get("next") || "/";
-  const next = nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/";
+  const next = safeNextPath(nextRaw);
   const secure = secureFlag(request);
   const cookies = base.headers.get("set-cookie") || "";
   const res = new Response(null, { status: 302, headers: base.headers });
@@ -665,7 +686,7 @@ async function googleCallback(request: Request, env: CommentEnv): Promise<Respon
   const state = url.searchParams.get("state") || "";
   const expected = getCookie(request, OAUTH_COOKIE);
   const nextRaw = decodeURIComponent(getCookie(request, OAUTH_NEXT_COOKIE) || "/");
-  const next = nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/";
+  const next = safeNextPath(nextRaw);
   const secure = secureFlag(request);
 
   const clearCookies = [

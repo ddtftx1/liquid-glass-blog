@@ -19,7 +19,7 @@
   - 需要环境变量 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`
   - Termux 的 Node 里 `process.platform` 是 `android`，workerd 的包解析会报 Unsupported platform：先 `npm i @cloudflare/workerd-linux-arm64 --os=linux --cpu=arm64 --force`，再用 `NODE_OPTIONS=--require <把 process.platform 改为 linux 的脚本>` 运行 wrangler（该 153MB 二进制在 Android 上跑不起来，但 wrangler pages deploy 只做静态 + esbuild 打包，不用真的启动它）
 - 壁纸接口：`functions/api/wallpaper.ts`（Pages Functions 文件名即路由 → `/api/wallpaper`），把 `context.request` 传给 `api/wallpaper.ts` 的 `wallpaperHandler(request)`，拿 Web `Response` 原样返回（与 Vercel 共用同一个处理器）
-- 缓存 / 安全头：`public/_headers` → 构建后 `dist/_headers`
+- 缓存 / 安全头：`public/_headers` → 构建后 `dist/_headers`。全站：`X-Content-Type-Options: nosniff`、`Referrer-Policy: strict-origin-when-cross-origin`、`X-Frame-Options: SAMEORIGIN`、`Strict-Transport-Security: max-age=31536000; includeSubDomains`、`Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`、`Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'`（2026-12-31 加；故意没写 `script-src`，页面里有头像 `onerror` 回退还靠它）
 - 历史：曾有一条 Dynamic Redirect 规则（`mydesktop2026.dpdns.org/*` → `3dgames.mydesktop2026.dpdns.org`，ruleset `http_request_dynamic_redirect` id `ea46e6a524dc4c7ea2862f202d17f772`，rule id `533291473d25443ea8c272ae61b0ef6a`），2026-12-26 已用 cf CLI 的 `cf rulesets rules delete` 删掉
 - 注意：Pages 会把 `/post.html` **308** 到 `/post`（query 保留）；站内链接写 `/post.html?slug=…` 没问题，评论 `pageKey` 也未变
 

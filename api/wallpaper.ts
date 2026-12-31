@@ -553,10 +553,27 @@ async function handleWallpaper(req: Request): Promise<Response> {
     try {
       // 注意：nekos.best 图片对浏览器 UA 返回 403（面向 Cloudflare 的机器人规则），
       // 所以代理这里固定用一个非浏览器 UA，别改成 Mozilla/...
-      const upstream = await fetch(imgParam, {
-        headers: { accept: "image/*", "user-agent": "liquid-glass-blog/0.2" },
-        signal: AbortSignal.timeout(15000),
-      });
+      // 重定向手动跟（picsum.photos 会 302 到 fastly.picsum.photos），每一跳都必须还在白名单里，
+      // 不然就是开放代理。
+      let target = imgParam;
+      let upstream: Response | null = null;
+      for (let hop = 0; hop < 4; hop++) {
+        const res = await fetch(target, {
+          headers: { accept: "image/*", "user-agent": "liquid-glass-blog/0.2" },
+          signal: AbortSignal.timeout(15000),
+          redirect: "manual",
+        });
+        if (res.status >= 300 && res.status < 400) {
+          const loc = res.headers.get("location") || "";
+          const resolved = new URL(loc, target).toString();
+          if (!isAllowedUrl(resolved)) throw new Error("redirect_not_allowed");
+          target = resolved;
+          continue;
+        }
+        upstream = res;
+        break;
+      }
+      if (!upstream) throw new Error("too_many_redirects");
       if (!upstream.ok) throw new Error(`http_${upstream.status}`);
       const type = upstream.headers.get("content-type") || "application/octet-stream";
       if (!type.startsWith("image/")) throw new Error("not_image");

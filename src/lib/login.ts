@@ -38,8 +38,10 @@ export function mountLogin(): void {
   const app: HTMLElement = appNode;
 
   const query = new URLSearchParams(window.location.search);
+  // next 只许站内路径：单斜杠开头、不是 //，也不能带反斜杠（"/\evil.com" 会被当成 //evil.com）
   const nextRaw = query.get("next") || "/";
-  const next = nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/";
+  const next =
+    nextRaw.startsWith("/") && !nextRaw.startsWith("//") && !/[\\\u0000-\u001f]/.test(nextRaw) ? nextRaw : "/";
 
   let user: User | null = null;
   let account: Account | null = null;
