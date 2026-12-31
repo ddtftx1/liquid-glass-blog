@@ -6,7 +6,15 @@
     <description>一个人的书房：读书、排版、慢下来。</description>
     <language>zh-CN</language>
     <atom:link href="https://mydesktop2026.dpdns.org/feed.xml" rel="self" type="application/rss+xml"/>
-    <lastBuildDate>Thu, 24 Dec 2026 00:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 31 Dec 2026 00:00:00 GMT</lastBuildDate>
+    <item>
+      <title>写给 2027</title>
+      <link>https://mydesktop2026.dpdns.org/post.html?slug=xie-gei-2027</link>
+      <guid isPermaLink="true">https://mydesktop2026.dpdns.org/post.html?slug=xie-gei-2027</guid>
+      <pubDate>Thu, 31 Dec 2026 00:00:00 GMT</pubDate>
+      <description>2026 的最后一天，不列一整年的清单，只把明年切成四个格子，每格放一件小事。</description>
+      <enclosure url="https://mydesktop2026.dpdns.org/covers/xie-gei-2027.svg" length="0" type="image/svg+xml"/>
+    </item>
     <item>
       <title>雨天的书房</title>
       <link>https://mydesktop2026.dpdns.org/post.html?slug=yu-pian-ji</link>
