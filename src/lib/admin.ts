@@ -16,6 +16,7 @@ interface AdminPost {
   tags: string[];
   content: string;
   cover: string;
+  author?: string;
   draft: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -60,6 +61,7 @@ interface Draft {
   summary: string;
   tags: string;
   cover: string;
+  author: string;
   draft: boolean;
   content: string;
 }
@@ -71,7 +73,7 @@ function todayText(): string {
 }
 
 function emptyDraft(): Draft {
-  return { oldSlug: "", slug: "", title: "", date: todayText(), summary: "", tags: "", cover: "", draft: false, content: "" };
+  return { oldSlug: "", slug: "", title: "", date: todayText(), summary: "", tags: "", cover: "", author: "", draft: false, content: "" };
 }
 
 function nowTalkText(): string {
@@ -396,6 +398,10 @@ export function mountAdmin(): void {
           <span>标签（用逗号分隔）</span>
           <input class="admin__input" name="tags" type="text" placeholder="读书, 书房" value="${escapeHtml(d.tags)}">
         </label>
+        <label class="admin__field">
+          <span>署名（留空 = AdroitHare8579；写「大肥鱼」就是它写的）</span>
+          <input class="admin__input" name="author" type="text" maxlength="16" placeholder="大肥鱼" value="${escapeHtml(d.author)}">
+        </label>
       </div>
       <div class="admin__field">
         <span>封面图（留空自动生成；也可以直接上传图片）</span>
@@ -542,6 +548,7 @@ export function mountAdmin(): void {
     draft.summary = String(data.get("summary") || "").trim();
     draft.tags = String(data.get("tags") || "").trim();
     draft.cover = String(data.get("cover") || "").trim();
+    draft.author = String(data.get("author") || "").trim();
     draft.draft = data.get("draft") === "on";
     draft.content = String(data.get("content") || "");
 
@@ -557,6 +564,7 @@ export function mountAdmin(): void {
         summary: draft.summary,
         tags: draft.tags,
         cover: draft.cover,
+        author: draft.author,
         draft: draft.draft,
         content: draft.content,
       }),
@@ -599,6 +607,7 @@ export function mountAdmin(): void {
       syncCoverPreview(draft.cover);
     }
     else if (name === "content") draft.content = el.value;
+    else if (name === "author") draft.author = el.value;
     else if (name === "draft" && "checked" in el) draft.draft = el.checked;
   });
 
@@ -740,6 +749,7 @@ export function mountAdmin(): void {
         summary: post.summary,
         tags: post.tags.join(", "),
         cover: post.cover,
+        author: post.author || "",
         draft: post.draft,
         content: post.content,
       };

@@ -361,3 +361,58 @@
   border: 1px solid var(--glass-border-weak);
   border-radius: var(--r-code);
 }
+
+/* ── 文章页左右侧栏（桌面端）──
+   照 upxuu 的文章页：左 260 + 正文 + 右 260；<1280px 藏起来，正文回到单列。
+   两侧不是新增面板颜色，沿用 .side__card.panel 外套。 */
+.main--post .side { display: none; }
+.main--post .toc-card { padding: var(--s-5); }
+.toc-card .toc__title { margin: 0 0 6px; }
+.toc-card .toc__list { display: grid; gap: 2px; }
+.toc-card .toc__list a { display: block; padding: 3px 0; }
+
+@media (min-width: 1280px) {
+  .main--post {
+    width: min(1320px, calc(100% - 48px));
+    grid-template-columns: 260px minmax(0, 1fr) 260px;
+    grid-template-areas:
+      "left post right"
+      "left comments right";
+    align-items: start;
+    gap: var(--gap-layout);
+  }
+  .main--post .side { display: flex; }
+  .main--post .side--left { grid-area: left; }
+  .main--post .side--right { grid-area: right; }
+  .main--post .post { grid-area: post; }
+  .main--post .comments { grid-area: comments; }
+  .main--post .side {
+    position: sticky;
+    top: calc(var(--top-nav) + var(--h-nav) + var(--s-6));
+    max-height: calc(100vh - var(--top-nav) - var(--h-nav) - var(--s-6) - var(--s-4));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-weak) transparent;
+  }
+  @supports (height: 100dvh) {
+    .main--post .side {
+      max-height: calc(100dvh - var(--top-nav) - var(--h-nav) - var(--s-6) - var(--s-4));
+    }
+  }
+  /* 正文面板里的目录在桌面上搬到右侧栏了，面板里的那份藏起 */
+  .main--post .post__toc { display: none; }
+}
+
+/* 文章末尾署名：文 / AdroitHare8579 或 文 / 大肥鱼 */
+.post__sign {
+  margin-top: 2.6em;
+  padding-top: 1em;
+  border-top: 1px solid var(--line-weak);
+  text-align: right;
+  font-family: var(--font-serif);
+  font-size: var(--fs-small);
+  letter-spacing: var(--tracking-wide);
+  color: var(--text-3);
+}
+.post__sign strong { color: var(--text-2); font-weight: 500; }

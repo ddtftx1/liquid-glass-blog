@@ -211,7 +211,7 @@ async function writeFeed(posts) {
   <channel>
     <title>拾遗笺</title>
     <link>${escapeXml(siteUrl)}/</link>
-    <description>一个人的书房：读书、排版、慢下来。</description>
+    <description>一人一鱼的书房：读书、排版、慢下来。</description>
     <language>zh-CN</language>
     <atom:link href="${escapeXml(siteUrl)}/feed.xml" rel="self" type="application/rss+xml"/>
     <lastBuildDate>${rfc822(posts[0]?.date ?? new Date().toISOString().slice(0, 10))}</lastBuildDate>
@@ -649,6 +649,7 @@ async function build() {
       words,
     };
     if (data.updated) post.updated = String(data.updated).trim();
+    if (data.author) post.author = String(data.author).trim().slice(0, 16);
     if (data.cover) post.cover = String(data.cover).trim();
     const history = gitHistory(path.join("content", "posts", filename));
     if (history) post.history = history;

@@ -29,6 +29,27 @@
   </header>
 
   <main class="main main--post" id="main">
+    <!-- 左侧栏（桌面端显示）：作者名片 + 创作日历，和首页同一套卡片 -->
+    <aside class="side side--left" id="side-left" aria-label="左侧栏">
+      <section class="side__card panel" data-panel aria-label="作者名片">
+        <div class="side__who">
+          <img class="side__avatar" src="https://avatars.githubusercontent.com/u/308030053?v=4" alt="AdroitHare8579 的头像" width="64" height="64" loading="lazy" onerror="this.onerror=null;this.src='/avatar.svg'">
+          <p class="side__name">AdroitHare8579</p>
+          <p class="side__tagline">一人一鱼的书房 · 写一点读书、排版和慢下来的事。</p>
+          <p class="side__links">
+            <a href="https://github.com/ddtftx1" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="mailto:ddtftx1@outlook.com">邮箱</a>
+            <a href="/feed.xml">订阅</a>
+            <a href="https://github.com/ddtftx1/liquid-glass-blog" target="_blank" rel="noopener noreferrer">源码</a>
+          </p>
+        </div>
+      </section>
+      <section class="side__card panel" data-panel aria-labelledby="side-cal-title">
+        <h2 class="side__title" id="side-cal-title">创作日历</h2>
+        <div id="side-cal"></div>
+      </section>
+    </aside>
+
     <!-- 面板：正文大面板 -->
     <article class="post panel panel--strong panel--panel" data-panel>
       <header class="post__head" id="post-head"></header>
@@ -42,10 +63,19 @@
       <h2 class="comments__title">评论</h2>
       <div id="comments-app"></div>
     </section>
+
+    <!-- 右侧栏（桌面端显示）：本页目录 + 归档目录 -->
+    <aside class="side side--right" id="side-right" aria-label="右侧栏">
+      <nav class="side__card panel toc-card" data-panel id="post-toc-aside" aria-label="本页目录" hidden></nav>
+      <section class="side__card panel" data-panel aria-labelledby="side-arch-title">
+        <h2 class="side__title" id="side-arch-title">归档目录</h2>
+        <div id="side-arch"></div>
+      </section>
+    </aside>
   </main>
 
   <footer class="foot">
-    <p class="foot__note">拾遗笺 · 一个人的书房</p>
+    <p class="foot__note">拾遗笺 · 一人一鱼的书房</p>
   </footer>
 
   <nav class="dock panel panel--pill" aria-label="快捷操作">

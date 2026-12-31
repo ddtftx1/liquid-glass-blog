@@ -11,8 +11,8 @@
 - **导航**：顶栏只留「说说 / 关于」+ 主题切换 + 侧栏按钮（窄屏不再挤压）；「侧栏」按钮打开的是紧贴按钮下方的小浮层（不是全屏抽屉；点外面或再点按钮收起），收拢全部页面入口（文章 / 归档 / 标签 / 说说 / 友链 / 关于）、更多（订阅 / 朋友圈 / 音乐 / 统计 / 留言 / 开往）和功能（换壁纸 / 登录 / 账号 / 后台）；页脚只留站名一行
 - **刊头与动效**：大多数页面顶栏下有刊头（站名「拾遗笺」+ 打字机循环 `I am AdroitHare8579` / `DeepSleep` / `I am 蓝色大肥鱼`，`src/lib/shell.ts`）；滚动入场动画照 upxuu.com（`src/lib/reveal.ts`：`[data-reveal]` 文字块模糊上移、`[data-reveal-card]` 卡片弹性入场，只动 opacity/transform/filter，不动布局；滚出视口就复位，再滚进来重新播——可循环）
 - **首页侧栏（照 upxuu 的侧边栏，三张各自悬浮的独立卡片）**：作者名片（头像 / AdroitHare8579 / 一句话 / GitHub · 邮箱 · 订阅 · 源码）+ 创作日历（有文章的日期带点，点日期看当天文章，可翻月）+ 归档目录（按年月折叠），各占一张 `.side__card.panel`，卡间留 20px 缝露出壁纸；整列桌面 sticky 在右列（`max-height` 控高 + 内部滚动），手机上堆在文章列表下面（`src/lib/side-widgets.ts`）；「侧栏」浮层头部也放同样的作者名片
-- **后台 `/admin`（独立子域 `admin.mydesktop2026.dpdns.org`）**：只有博主能进——`functions/_middleware.ts` 在边缘校验登录态，没登录跳 `/login`，非管理员直接 403「这里只有博主能进」；主站 `/admin`、`/admin.html` 都 302 到子域。写文章、改文章（标题、slug、日期、摘要、标签、封面、草稿、Markdown 正文）、删文章，存 D1 `posts` 表，保存后首页 / 归档 / 标签 / 文章页马上能看到（`functions/api/posts.ts` + `src/lib/dynamic-posts.ts`）。封面图可以直接上传（编辑器里选图 → 浏览器把位图裁成 1200×630 JPEG，SVG 原样存 → `POST /api/media` 存 D1 `media` 表 → `GET /api/media?id=…`）。后台还有「说说」分区（写 / 改 / 删说说，存 D1 `talks` 表，和 `content/talks.json` 的构建期说说合并显示在说说页）和「账号」分区：列出所有账号（邮箱 / 来源 / 角色 / 评论数），可改角色、删账号（`/api/users`；博主和自己不能动）
-- **阅读体验**：深浅色双主题（首次跟随系统、切换后记住）、命令面板搜索（Ctrl/⌘+K 或 `/`）、本页目录、阅读进度条、图片灯箱、代码块复制、自定义点按反馈（`-webkit-tap-highlight-color: transparent` 关掉手机浏览器默认蓝框，按下的元素轻缩 + 变淡）
+- **后台 `/admin`（独立子域 `admin.mydesktop2026.dpdns.org`）**：只有博主能进——`functions/_middleware.ts` 在边缘校验登录态，没登录跳 `/login`，非管理员直接 403「这里只有博主能进」；主站 `/admin`、`/admin.html` 都 302 到子域。写文章、改文章（标题、slug、日期、摘要、标签、封面、署名、草稿、Markdown 正文）、删文章，存 D1 `posts` 表，保存后首页 / 归档 / 标签 / 文章页马上能看到（`functions/api/posts.ts` + `src/lib/dynamic-posts.ts`）。封面图可以直接上传（编辑器里选图 → 浏览器把位图裁成 1200×630 JPEG，SVG 原样存 → `POST /api/media` 存 D1 `media` 表 → `GET /api/media?id=…`）。后台还有「说说」分区（写 / 改 / 删说说，存 D1 `talks` 表，和 `content/talks.json` 的构建期说说合并显示在说说页）和「账号」分区：列出所有账号（邮箱 / 来源 / 角色 / 评论数），可改角色、删账号（`/api/users`；博主和自己不能动）
+- **阅读体验**：深浅色双主题（首次跟随系统、切换后记住）、命令面板搜索（Ctrl/⌘+K 或 `/`）、本页目录、阅读进度条、图片灯箱、代码块复制、自定义点按反馈（`-webkit-tap-highlight-color: transparent` 关掉手机浏览器默认蓝框，按下的元素轻缩 + 变淡）、**文章页两侧栏（≥1280px）**：左 = 作者名片 + 创作日历，右 = 本页目录 + 归档目录（`post.html` 的 `.side--left` / `.side--right`，<1280 藏起来正文回 760 单列）、文末署名 `文 / AdroitHare8579`（front-matter / 后台 author 写「大肥鱼」就署它）
 - **其它页面**：归档（按年）、标签、说说（构建期 `content/talks.json` + 后台「说说」写的 D1 `talks` 表合并；可写 `author` 署名，例如「大肥鱼」；不写就是博主本人）、友链（`content/friends.json`）、朋友圈（友链 RSS 近 15 天聚合）、音乐（`content/music.json` 静态歌单）、统计（建站统计 / 创作日历热力图 / 字数增长 / 提交折线图 / 服务状态）；文章页显示阅读量与 git 修改次数；页脚累计字数（见 `docs/08-merge-plan.md`）
 - **文章封面**：构建时按标题 / 标签自动生成 1200×630 SVG（`public/covers/<slug>.svg`，雨 / 茶 / 书 / 鲸 图案 + 拾遗笺印章 + 「文 / ddtftx1」），front-matter 写 `cover:` 可换成自己的图；文章正文里也能直接放图（如 `![alt](/blog/xxx.svg)`，图放 `public/blog/`；《写给 2027》的「一年四个格子」时间线图就是用 fireworks-tech-graph Style 6 画的 `public/blog/2027-four-cells.svg`）
 - **账号与评论区**：Cloudflare Pages Functions + D1（`functions/api/*`）：邮箱验证码登录（已注册邮箱；6 位码、10 分钟有效、60 秒重发冷却；邮箱注册已停用，新账号走 GitHub 登录自动建）、密码登录、GitHub OAuth 授权码跳转（配了 `GITHUB_CLIENT_SECRET` 就直接去 GitHub 授权，没配退回设备码）、可配置的 Google OAuth；**登录后才能评论**（2–1000 字、10 秒冷却、一层回复、本人 / 博主可删）；留言板复用同一套。独立登录页 `/login`（`?next=` 登录后跳回），第三方登录后提示绑定邮箱与设置密码
@@ -164,7 +164,7 @@ cover: /covers/自己的图.svg    # 可选，不写就自动生成封面
 - 新文章里出现子集外的生僻字 → 回退系统字体；想把新字补进子集就 `npm run fonts`
 - **feed.xml / sitemap.xml / robots.txt**：`npm run build`（或 `npm run content`）时由 `scripts/build-content.mjs` 写入 `public/`；RSS 只输出摘要；绝对地址取 `SITE_URL`（默认 `https://mydesktop2026.dpdns.org`）
 - **404**：`404.html` 独立入口，不存在的路径由它兜底
-- **页脚**：所有页面只留「拾遗笺 · 一个人的书房」一行（+ 篇数 / 字数小统计）；原来的订阅 / 朋友圈 / 音乐 / 统计 / 留言 / 开往 / 换壁纸入口都挪进了侧边栏
+- **页脚**：所有页面只留「拾遗笺 · 一人一鱼的书房」一行（+ 篇数 / 字数小统计）；原来的订阅 / 朋友圈 / 音乐 / 统计 / 留言 / 开往 / 换壁纸入口都挪进了侧边栏
 
 ## 统计 / 朋友圈 / 音乐 / 开往 / 彩蛋
 

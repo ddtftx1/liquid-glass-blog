@@ -8,20 +8,8 @@ export function initPostExtras(body: HTMLElement): void {
   initCodeCopy(body);
 }
 
-function initToc(body: HTMLElement): void {
-  const box = document.getElementById("post-toc");
-  const headings = Array.from(body.querySelectorAll<HTMLHeadingElement>("h2, h3"));
-  headings.forEach((h, i) => {
-    if (!h.id) h.id = `sec-${i + 1}`;
-  });
-
-  if (!box) return;
-  if (headings.length < 2) {
-    box.hidden = true;
-    return;
-  }
-
-  box.innerHTML = `
+function tocHtml(headings: HTMLHeadingElement[]): string {
+  return `
     <p class="toc__title">本页目录</p>
     <ol class="toc__list">
       ${headings
@@ -31,7 +19,33 @@ function initToc(body: HTMLElement): void {
         )
         .join("")}
     </ol>`;
-  box.hidden = false;
+}
+
+function initToc(body: HTMLElement): void {
+  const box = document.getElementById("post-toc");
+  const aside = document.getElementById("post-toc-aside");
+  const headings = Array.from(body.querySelectorAll<HTMLHeadingElement>("h2, h3"));
+  headings.forEach((h, i) => {
+    if (!h.id) h.id = `sec-${i + 1}`;
+  });
+
+  const hasToc = headings.length >= 2;
+  if (box) {
+    if (hasToc) {
+      box.innerHTML = tocHtml(headings);
+      box.hidden = false;
+    } else {
+      box.hidden = true;
+    }
+  }
+  if (aside) {
+    if (hasToc) {
+      aside.innerHTML = tocHtml(headings);
+      aside.hidden = false;
+    } else {
+      aside.hidden = true;
+    }
+  }
 }
 
 function initProgress(): void {

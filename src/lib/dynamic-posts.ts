@@ -8,6 +8,7 @@ export interface RemotePostMeta {
   summary: string;
   tags: string[];
   cover: string;
+  author?: string;
   draft?: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -111,6 +112,7 @@ function toPost(remote: RemotePost): Post {
     words,
     cover: remote.cover || coverDataUrl({ title: remote.title, date: remote.date, tags }),
     coverAlt: `${remote.title} · 封面`,
+    author: remote.author || "",
   };
 }
 

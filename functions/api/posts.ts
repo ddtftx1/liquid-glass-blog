@@ -20,6 +20,7 @@ interface PostRow {
   tags: string;
   content: string;
   cover: string;
+  author: string;
   draft: number;
   created_at: string;
   updated_at: string;
@@ -58,6 +59,7 @@ function serialize(row: PostRow) {
     tags: parseTags(row.tags),
     content: row.content,
     cover: row.cover,
+    author: row.author || "",
     draft: Boolean(row.draft),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -144,6 +146,7 @@ export async function onRequestPost(context: Ctx): Promise<Response> {
   const summary = String(body.summary ?? "").trim().slice(0, 300) || deriveSummary(content);
   const tags = normalizeTags(body.tags);
   const cover = String(body.cover ?? "").trim().slice(0, 500);
+  const author = String(body.author ?? "").trim().slice(0, 16);
   const draft = body.draft ? 1 : 0;
   const now = new Date().toISOString();
   const db = env.DB;
@@ -156,23 +159,23 @@ export async function onRequestPost(context: Ctx): Promise<Response> {
     if (existing) return jsonError("新 slug 已有文章在用", 409);
     await db
       .prepare(
-        "UPDATE posts SET slug = ?, title = ?, date = ?, summary = ?, tags = ?, content = ?, cover = ?, draft = ?, updated_at = ? WHERE slug = ?",
+        "UPDATE posts SET slug = ?, title = ?, date = ?, summary = ?, tags = ?, content = ?, cover = ?, author = ?, draft = ?, updated_at = ? WHERE slug = ?",
       )
-      .bind(slug, title, date, summary, JSON.stringify(tags), content, cover, draft, now, oldSlug)
+      .bind(slug, title, date, summary, JSON.stringify(tags), content, cover, author, draft, now, oldSlug)
       .run();
   } else if (existing) {
     await db
       .prepare(
-        "UPDATE posts SET title = ?, date = ?, summary = ?, tags = ?, content = ?, cover = ?, draft = ?, updated_at = ? WHERE slug = ?",
+        "UPDATE posts SET title = ?, date = ?, summary = ?, tags = ?, content = ?, cover = ?, author = ?, draft = ?, updated_at = ? WHERE slug = ?",
       )
-      .bind(title, date, summary, JSON.stringify(tags), content, cover, draft, now, slug)
+      .bind(title, date, summary, JSON.stringify(tags), content, cover, author, draft, now, slug)
       .run();
   } else {
     await db
       .prepare(
-        "INSERT INTO posts (slug, title, date, summary, tags, content, cover, draft, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO posts (slug, title, date, summary, tags, content, cover, author, draft, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       )
-      .bind(slug, title, date, summary, JSON.stringify(tags), content, cover, draft, now, now)
+      .bind(slug, title, date, summary, JSON.stringify(tags), content, cover, author, draft, now, now)
       .run();
   }
 

@@ -28,7 +28,7 @@ export interface SiteConfig {
 
 export const site: SiteConfig = {
   name: "拾遗笺",
-  description: "一个人的书房：读书、排版、慢下来。",
+  description: "一人一鱼的书房：读书、排版、慢下来。",
   comments: {
     server: import.meta.env.VITE_COMMENTS_SERVER || "",
     site: import.meta.env.VITE_COMMENTS_SITE || "拾遗笺",

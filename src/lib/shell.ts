@@ -77,7 +77,7 @@ function initMasthead(page: PageKey): void {
   sec.setAttribute("aria-label", "刊头");
   sec.innerHTML = `
     <div class="masthead__inner panel panel--strong panel--panel" data-panel>
-      <p class="masthead__kicker">一个人的书房</p>
+      <p class="masthead__kicker">一人一鱼的书房</p>
       <p class="masthead__title">拾遗笺</p>
       <p class="masthead__type" aria-label="${MASTHEAD_LINES.join(" / ")}">
         <span class="masthead__typed" data-typewriter aria-hidden="true">${MASTHEAD_LINES[0]}</span><span class="masthead__caret" aria-hidden="true"></span>
@@ -104,7 +104,7 @@ function initSidebar(page: PageKey): void {
           <img class="sidebar__avatar" src="https://avatars.githubusercontent.com/u/308030053?v=4" alt="" width="36" height="36" loading="lazy" onerror="this.onerror=null;this.src='/avatar.svg'">
           <div>
             <p class="sidebar__name">AdroitHare8579</p>
-            <p class="sidebar__eyebrow">一个人的书房</p>
+            <p class="sidebar__eyebrow">一人一鱼的书房</p>
           </div>
         </div>
         <button class="sidebar__close" type="button" data-sidebar-close aria-label="关闭">×</button>

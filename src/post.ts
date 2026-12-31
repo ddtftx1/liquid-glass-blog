@@ -12,6 +12,7 @@ import { initPostExtras } from "./lib/post-extras";
 import { posts, postUrl, type Post } from "./lib/posts";
 import { fetchRemotePost, getAllPosts } from "./lib/dynamic-posts";
 import { initCommon } from "./lib/boot";
+import { initSideWidgets } from "./lib/side-widgets";
 
 const head = document.getElementById("post-head");
 const body = document.getElementById("post-body");
@@ -126,6 +127,9 @@ function renderMissing(): void {
     body.innerHTML = `<p class="post-missing">可能是链接写错了，或者这篇文章还没写。 <a href="/">回首页看看</a></p>`;
   }
   document.getElementById("comments")?.remove();
+  // 没找到文章时，两侧侧栏没东西可放，直接藏掉
+  document.getElementById("side-left")?.setAttribute("hidden", "");
+  document.getElementById("side-right")?.setAttribute("hidden", "");
 }
 
 async function main(): Promise<void> {
@@ -150,11 +154,17 @@ async function main(): Promise<void> {
     renderHead(post);
     if (body) {
       body.innerHTML = post.html;
+      // 文末署名：front-matter / 后台的 author 字段；留空就是博主本人
+      const sign = document.createElement("p");
+      sign.className = "post__sign";
+      sign.innerHTML = `文 / <strong>${escapeHtml((post.author || "").trim() || "AdroitHare8579")}</strong>`;
+      body.appendChild(sign);
       initPostExtras(body);
     }
 
     const all = await getAllPosts();
     renderSiblings(post, all);
+    initSideWidgets(all);
   }
 
   // 放在 renderMissing 之后：没有评论区时 dock 的「评」才会被隐藏

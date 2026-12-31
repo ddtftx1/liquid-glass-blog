@@ -33,7 +33,7 @@
 
   <!-- L1 页脚（非玻璃面板）：站点信息 + 订阅 / 换壁纸入口 -->
   <footer class="foot">
-    <p class="foot__note">拾遗笺 · 一个人的书房</p>
+    <p class="foot__note">拾遗笺 · 一人一鱼的书房</p>
     <p class="foot__links">
       <a class="foot__link" href="/feed.xml">订阅</a>
       <span class="foot__sep" aria-hidden="true">·</span>
@@ -151,7 +151,7 @@
 
     <nav class="post__siblings" aria-label="上一篇与下一篇">
       <a class="sibling" href="/post.html?slug=…"><span>上一篇</span>早晨的茶</a>
-      <a class="sibling" href="/post.html?slug=…"><span>下一篇</span>一个人的书房</a>
+      <a class="sibling" href="/post.html?slug=…"><span>下一篇</span>一人一鱼的书房</a>
     </nav>
   </article>
 
@@ -235,7 +235,9 @@
 | 9 | 壁纸弹层 | `.wallpaper-sheet.panel` | 按需 | panel | strong | 打开时 | 打开时 |
 | 10 | 侧栏菜单浮层 | `.sidebar__panel.panel.panel--strong` | 全部（点「侧栏」时） | card | strong | 打开时 | 打开时 |
 
-**首页可见面板数：导航 + 刊头 + 首篇 + 列表 + 侧栏 3 张卡 + dock = 8（桌面）/ 7（移动，dock 隐藏）**；文章页 4，关于页 3。
+**首页可见面板数：导航 + 刊头 + 首篇 + 列表 + 侧栏 3 张卡 + dock = 8（桌面）/ 7（移动，dock 隐藏）**；文章页 4（桌面 ≥1280 再加左右栏共 4 张侧栏卡），关于页 3。
+
+**文章页左右栏（≥1280px）**：`.main--post` 变成三栏 `260px minmax(0,1fr) 260px`，grid-template-areas 为 `"left post right" / "left comments right"`。左栏 = 作者名片 + 创作日历（`#side-cal`，`initSideWidgets()`）；右栏 = 本页目录（`#post-toc-aside`，`initToc()` 同步填充，面板内那份 `#post-toc` 在桌面上 `display:none`）+ 归档目录（`#side-arch`）。<1280 两侧藏起来、正文回 760 单列。左侧栏、右侧栏都是 `.side` + `.side__card.panel` 同一套（不动颜色、不新造面板）。
 （侧栏照 upxuu 拆成 3 张悬浮卡是有意超出原 ≤6 上限，见上面说明。）
 
 **侧栏菜单浮层**（`#sidebar`，`src/lib/shell.ts` 的 `initSidebar()`）：不是全屏抽屉，而是 `position: fixed` 紧贴「侧栏」按钮下方的小玻璃卡（`width: min(300px, calc(100vw - 32px))`、`max-height` 按视口限高、内部 `overflow-y:auto`）；`.sidebar__scrim` 是透明点击层（只负责点外面关闭，不压暗页面）；按钮改成 toggle（再点收起），`aria-expanded` 同步；打开时 `<html>` 挂 `.sidebar-open`。
