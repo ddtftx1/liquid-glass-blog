@@ -27,6 +27,9 @@ export interface CommentEnv {
   GITHUB_CLIENT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** Cloudflare Turnstile（人机验证）：site key 公开，secret 走 Pages secret；没配 secret 就关掉验证 */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
 }
 
 export function json(data: unknown, status = 200, headers: Record<string, string> = {}): Response {

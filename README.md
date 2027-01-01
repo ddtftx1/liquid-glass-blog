@@ -15,7 +15,7 @@
 - **阅读体验**：深浅色双主题（首次跟随系统、切换后记住）、命令面板搜索（Ctrl/⌘+K 或 `/`）、本页目录、阅读进度条、图片灯箱、代码块复制、自定义点按反馈（`-webkit-tap-highlight-color: transparent` 关掉手机浏览器默认蓝框，按下的元素轻缩 + 变淡）、**文章页两侧栏（≥1280px）**：左 = 作者名片 + 创作日历，右 = 本页目录 + 归档目录（`post.html` 的 `.side--left` / `.side--right`，<1280 藏起来正文回 760 单列）、文末署名 `文 / AdroitHare8579`（front-matter / 后台 author 写「大肥鱼」就署它）
 - **其它页面**：归档（按年）、标签、说说（构建期 `content/talks.json` + 后台「说说」写的 D1 `talks` 表合并；可写 `author` 署名，例如「大肥鱼」；不写就是博主本人）、友链（`content/friends.json`）、朋友圈（友链 RSS 近 15 天聚合）、音乐（`content/music.json` 静态歌单）、统计（建站统计 / 创作日历热力图 / 字数增长 / 提交折线图 / 服务状态）；文章页显示阅读量与 git 修改次数；页脚累计字数（见 `docs/08-merge-plan.md`）
 - **文章封面**：构建时按标题 / 标签自动生成 1200×630 SVG（`public/covers/<slug>.svg`，雨 / 茶 / 书 / 鲸 图案 + 拾遗笺印章 + 「文 / ddtftx1」），front-matter 写 `cover:` 可换成自己的图；文章正文里也能直接放图（如 `![alt](/blog/xxx.svg)`，图放 `public/blog/`；《写给 2027》的「一年四个格子」时间线图就是用 fireworks-tech-graph Style 6 画的 `public/blog/2027-four-cells.svg`）
-- **账号与评论区**：Cloudflare Pages Functions + D1（`functions/api/*`）：邮箱验证码登录（已注册邮箱；6 位码、10 分钟有效、60 秒重发冷却；邮箱注册已停用，新账号走 GitHub 登录自动建）、密码登录、GitHub OAuth 授权码跳转（配了 `GITHUB_CLIENT_SECRET` 就直接去 GitHub 授权，没配退回设备码）、可配置的 Google OAuth；**登录后才能评论**（2–1000 字、10 秒冷却、一层回复、本人 / 博主可删）；留言板复用同一套。独立登录页 `/login`（`?next=` 登录后跳回），第三方登录后提示绑定邮箱与设置密码
+- **账号与评论区**：Cloudflare Pages Functions + D1（`functions/api/*`）：邮箱验证码登录（已注册邮箱；6 位码、10 分钟有效、60 秒重发冷却；邮箱注册已停用，新账号走 GitHub 登录自动建）、密码登录、GitHub OAuth 授权码跳转（配了 `GITHUB_CLIENT_SECRET` 就直接去 GitHub 授权，没配退回设备码）、可配置的 Google OAuth；**登录后才能评论**（2–1000 字、10 秒冷却、一层回复、本人 / 博主可删；都过 Cloudflare Turnstile 人机验证）；留言板复用同一套。独立登录页 `/login`（`?next=` 登录后跳回），第三方登录后提示绑定邮箱与设置密码
 - **管理员（博主）**：账号名 `AdroitHare8579`；按 `ADMIN_NAME`（AdroitHare8579）/ `ADMIN_EMAIL`（ddtftx1@outlook.com）/ `ADMIN_GITHUB`（ddtftx1）识别，评论带「博主」徽章、可删任何评论，能进 `/admin` 后台。另有一个管理员账号「大肥鱼」（`provider='local'`，昵称 + 密码登录；不是博主本人，徽章显示「管理员」）
 - **跨域名登录同步**：`mydesktop2025.dpdns.org` ↔ `mydesktop2026.dpdns.org` 登录一次两边都认（`sso_tickets` 一次性票据，`POST /api/auth {action:"sso-ticket"}` + `GET /api/auth?action=sso-finish`；admin 子域靠根域 cookie）；cookie 的 `Domain` 按请求域名自动取 `*.dpdns.org` 根
 - **关于页**：内容同步自 GitHub 公开主页（`github.com/ddtftx1` 的 README：仓库、技术栈、工作方式、联系），只写公开信息；末尾一节「关于大肥鱼」是这条陪站的蓝鲸用第一人称写的自述
@@ -211,7 +211,7 @@ npx wrangler pages deploy dist --project-name 1 --branch main   # 需要 CLOUDFL
   ```
 - 缓存 / 安全头：`public/_headers`（构建后落在 `dist/_headers`）
 - Pages 默认会把 `/post.html` 308 到 `/post`（query 保留），站内链接写 `/post.html?slug=…` 没问题
-- `wrangler.toml` 的 `[vars]`：`SITE_URL`、`ADMIN_HOST`、`ADMIN_NAME`、`ADMIN_EMAIL`、`ADMIN_GITHUB`、`CF_ACCOUNT_ID`、`MAIL_FROM`、`GITHUB_CLIENT_ID`；secrets 用 `wrangler pages secret put` 配（`CLOUDFLARE_API_TOKEN`、`GITHUB_CLIENT_SECRET`、可选 `RESEND_API_KEY`、可选 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`）
+- `wrangler.toml` 的 `[vars]`：`SITE_URL`、`ADMIN_HOST`、`ADMIN_NAME`、`ADMIN_EMAIL`、`ADMIN_GITHUB`、`CF_ACCOUNT_ID`、`MAIL_FROM`、`GITHUB_CLIENT_ID`、`TURNSTILE_SITE_KEY`；secrets 用 `wrangler pages secret put` 配（`CLOUDFLARE_API_TOKEN`、`GITHUB_CLIENT_SECRET`、`TURNSTILE_SECRET_KEY`、可选 `RESEND_API_KEY`、可选 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`）
 - Termux 上 wrangler 要 workerd 平台补丁：`export NODE_OPTIONS="--require ~/tmp/linuxplatform.cjs"`（`scripts/publish.sh` 已处理）
 
 **备选：Vercel**：导入本仓库，Build Command `npm run build`、Output `dist`（`vercel.json` 已配）。Vercel 环境变量里填 `.env.example` 的 `VITE_*` 与 `UNSPLASH_ACCESS_KEY` / `WALLHAVEN_API_KEY`、`SITE_URL`。注意账号 / 评论接口是 Pages Functions，Vercel 上只有壁纸和静态页；要评论得迁 Functions 或换回 Cloudflare Pages。

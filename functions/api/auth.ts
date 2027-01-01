@@ -35,6 +35,7 @@ import {
   type SessionUser,
 } from "./_utils";
 import { mailerReady, sendVerificationCode } from "./_mail";
+import { verifyTurnstile, turnstileSiteKey, turnstileEnabled } from "./_turnstile";
 
 interface Ctx {
   request: Request;
@@ -154,9 +155,12 @@ async function consumeCode(db: D1Database, emailKey: string, code: string): Prom
   return "ok";
 }
 
-async function sendCode(env: CommentEnv, body: Record<string, unknown>): Promise<Response> {
+async function sendCode(request: Request, env: CommentEnv, body: Record<string, unknown>): Promise<Response> {
   const email = normalizeEmail(body.email);
   if (!validEmail(email)) return jsonError("邮箱格式不太对");
+
+  const turnstile = await verifyTurnstile(request, env, body.turnstileToken, "login");
+  if (!turnstile.ok) return jsonError(turnstile.error || "人机验证没通过", 403);
 
   const db = env.DB;
   const existing = await db
@@ -211,6 +215,9 @@ async function verifyEmailCode(request: Request, env: CommentEnv, body: Record<s
   const code = String(body.code ?? "").trim();
   if (!/^\d{6}$/.test(code)) return jsonError("验证码是 6 位数字");
 
+  const turnstile = await verifyTurnstile(request, env, body.turnstileToken, "login");
+  if (!turnstile.ok) return jsonError(turnstile.error || "人机验证没通过", 403);
+
   const db = env.DB;
   const status = await consumeCode(db, email, code);
   if (status === "expired") return jsonError("验证码过期了，再发一封吧", 400);
@@ -233,6 +240,9 @@ async function verifyEmailCode(request: Request, env: CommentEnv, body: Record<s
 async function passwordLogin(request: Request, env: CommentEnv, body: Record<string, unknown>): Promise<Response> {
   const password = String(body.password ?? "");
   if (password.length < 6 || password.length > 64) return jsonError("密码要 6–64 位");
+
+  const turnstile = await verifyTurnstile(request, env, body.turnstileToken, "login");
+  if (!turnstile.ok) return jsonError(turnstile.error || "人机验证没通过", 403);
 
   const email = normalizeEmail(body.email);
   const name = String(body.name ?? "").trim().toLowerCase();
@@ -823,6 +833,8 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
       githubOAuth: Boolean(env.GITHUB_CLIENT_SECRET),
       google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
       mail: mailerReady(env),
+      turnstile: turnstileEnabled(env),
+      turnstileSiteKey: turnstileSiteKey(env),
     },
   });
 }
@@ -845,7 +857,7 @@ export async function onRequestPost(context: Ctx): Promise<Response> {
     return res;
   }
 
-  if (action === "send-code") return sendCode(env, body);
+  if (action === "send-code") return sendCode(request, env, body);
   if (action === "verify") return verifyEmailCode(request, env, body);
   if (action === "login") return passwordLogin(request, env, body);
   if (action === "bind-email") return bindEmail(request, env, body);

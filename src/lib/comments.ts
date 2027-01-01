@@ -1,4 +1,5 @@
 import { escapeHtml } from "./dom";
+import { mountTurnstile, resetTurnstile } from "./turnstile";
 
 interface Comment {
   id: number;
@@ -66,6 +67,12 @@ export function mountComments(slug: string, title: string): void {
   let noticeKind: "error" | "ok" | "" = "";
   let loading = true;
   let busy = false;
+  /** Turnstile：服务端配了 secret 才开（GET /api/auth 的 providers.turnstile） */
+  let tsOn = false;
+  let tsSiteKey = "";
+  let tsToken = "";
+  let tsWidget: string | null = null;
+  let tsHost: HTMLElement | null = null;
 
   function setNotice(text: string, kind: "error" | "ok" | "" = "error"): void {
     notice = text;
@@ -141,6 +148,7 @@ export function mountComments(slug: string, title: string): void {
       ? `<form class="comments__form" data-form="comment">
           ${replyTo ? `<p class="comments__replyto">回复 @${escapeHtml(replyTo.author)} <button type="button" data-action="cancel-reply" aria-label="取消回复">×</button></p>` : ""}
           <textarea class="comments__textarea" name="content" rows="4" maxlength="1000" placeholder="说点什么…（网址会自动变成链接）" required>${escapeHtml(draft)}</textarea>
+          ${tsOn ? `<div class="comments__ts" data-comments-turnstile></div>` : ""}
           <div class="comments__form-foot">
             <span class="comments__count" data-count>${draft.length} / 1000 字</span>
             <button class="comments__btn" type="submit">发送</button>
@@ -159,6 +167,29 @@ export function mountComments(slug: string, title: string): void {
       ${form}
       <div class="comments__list-wrap">${loading ? `<p class="comments__empty">评论加载中…</p>` : renderComments()}</div>
     `;
+    syncTurnstile();
+  }
+
+  /** 每次 innerHTML 会把旧的 widget 清掉，重绘后要挂回去 */
+  function syncTurnstile(): void {
+    const host = app.querySelector<HTMLElement>("[data-comments-turnstile]");
+    if (!host || !tsOn || !tsSiteKey) return;
+    if (host === tsHost && tsWidget) return;
+    tsHost = host;
+    tsToken = "";
+    tsWidget = mountTurnstile({
+      siteKey: tsSiteKey,
+      action: "comment",
+      container: host,
+      onToken: (t) => {
+        tsToken = t;
+      },
+    });
+  }
+
+  function clearTurnstile(): void {
+    tsToken = "";
+    resetTurnstile(tsWidget);
   }
 
   async function api(path: string, init?: RequestInit): Promise<Record<string, unknown>> {
@@ -195,6 +226,11 @@ export function mountComments(slug: string, title: string): void {
     try {
       const data = await api("/api/auth");
       user = (data.user as User | null) || null;
+      const p = data.providers as { turnstile?: unknown; turnstileSiteKey?: unknown } | undefined;
+      if (p) {
+        tsOn = Boolean(p.turnstile);
+        tsSiteKey = typeof p.turnstileSiteKey === "string" ? p.turnstileSiteKey : "";
+      }
     } catch {
       user = null;
     }
@@ -206,9 +242,10 @@ export function mountComments(slug: string, title: string): void {
     event.preventDefault();
     draft = String(new FormData(form).get("content") || "");
     busy = true;
+    const token = tsToken;
     void api("/api/comments", {
       method: "POST",
-      body: JSON.stringify({ slug, content: draft, parentId: replyTo?.id ?? null }),
+      body: JSON.stringify({ slug, content: draft, parentId: replyTo?.id ?? null, turnstileToken: token }),
     })
       .then((res) => {
         if (res.comment) comments.push(res.comment as Comment);
@@ -218,6 +255,7 @@ export function mountComments(slug: string, title: string): void {
       })
       .catch((err: unknown) => {
         setNotice(err instanceof Error ? err.message : "发送失败");
+        clearTurnstile();
       })
       .finally(() => {
         busy = false;

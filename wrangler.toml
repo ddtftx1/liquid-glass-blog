@@ -25,4 +25,6 @@ MAIL_FROM = "noreply@mydesktop2026.dpdns.org"
 #   https://mydesktop2026.dpdns.org/api/auth?action=github-callback，client id 填这里）；
 # 没配 secret 就退回设备码流程（默认用 GitHub CLI 的公开 client_id）
 GITHUB_CLIENT_ID = "Ov23li7F4NNZMxCVxnUO"
+# Cloudflare Turnstile（评论 / 登录前的人机验证）：site key 公开（写这里），secret 走 Pages secret TURNSTILE_SECRET_KEY
+TURNSTILE_SITE_KEY = "0x4AAAAAAHL_rTtrMeAtB9FO"
 # Google 登录需要在项目里配 GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET（secret），配了才会显示按钮

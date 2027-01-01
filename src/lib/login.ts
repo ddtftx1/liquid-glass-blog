@@ -1,4 +1,5 @@
 import { escapeHtml } from "./dom";
+import { mountTurnstile, resetTurnstile } from "./turnstile";
 
 interface User {
   id: number;
@@ -18,6 +19,8 @@ interface Providers {
   githubOAuth: boolean;
   google: boolean;
   mail: boolean;
+  turnstile: boolean;
+  turnstileSiteKey: string;
 }
 
 interface GhState {
@@ -45,7 +48,7 @@ export function mountLogin(): void {
 
   let user: User | null = null;
   let account: Account | null = null;
-  let providers: Providers = { github: true, githubOAuth: false, google: false, mail: true };
+  let providers: Providers = { github: true, githubOAuth: false, google: false, mail: true, turnstile: false, turnstileSiteKey: "" };
   let loading = true;
   let busy = false;
   let notice = "";
@@ -54,6 +57,9 @@ export function mountLogin(): void {
 
   let tab: "code" | "password" = "code";
   const draft = { email: "", code: "", account: "", password: "" };
+  let turnstileToken = "";
+  let turnstileWidget: string | null = null;
+  let turnstileHost: HTMLElement | null = null;
   let sending = false;
   let cooldownUntil = 0;
   let tick: number | null = null;
@@ -128,6 +134,7 @@ export function mountLogin(): void {
               <input class="login__input" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="6 位验证码" autocomplete="one-time-code" value="${escapeHtml(draft.code)}" required>
               <button class="login__btn login__btn--ghost" type="button" data-action="send-code"${sending || cooldownUntil > Date.now() ? " disabled" : ""}>${codeBtnLabel()}</button>
             </div>
+            ${providers.turnstile ? `<div class="login__ts" data-turnstile></div>` : ""}
             <div class="login__actions">
               <button class="login__btn" type="submit">验证并登录</button>
             </div>
@@ -137,6 +144,7 @@ export function mountLogin(): void {
             ${tabs}
             <input class="login__input" name="account" type="text" placeholder="邮箱或昵称" autocomplete="username" value="${escapeHtml(draft.account)}" required>
             <input class="login__input" name="password" type="password" placeholder="密码" autocomplete="current-password" maxlength="64" value="${escapeHtml(draft.password)}" required>
+            ${providers.turnstile ? `<div class="login__ts" data-turnstile></div>` : ""}
             <div class="login__actions">
               <button class="login__btn" type="submit">登录</button>
             </div>
@@ -209,6 +217,34 @@ export function mountLogin(): void {
     if (loading) body = `<p class="login__loading">正在检查登录状态…</p>`;
     else body = user ? accountHtml() : authHtml();
     app.innerHTML = `${noticeHtml}${body}`;
+    syncTurnstile();
+  }
+
+  /** 重绘后把 Turnstile widget 挂回去（每次 innerHTML 都会把旧的清掉） */
+  function syncTurnstile(): void {
+    const host = app.querySelector<HTMLElement>("[data-turnstile]");
+    if (!host || !providers.turnstile || !providers.turnstileSiteKey) return;
+    if (host === turnstileHost && turnstileWidget) return;
+    turnstileHost = host;
+    turnstileToken = "";
+    turnstileWidget = mountTurnstile({
+      siteKey: providers.turnstileSiteKey,
+      action: "login",
+      container: host,
+      onToken: (t) => {
+        turnstileToken = t;
+      },
+    });
+  }
+
+  function takeTurnstileToken(): string {
+    const t = turnstileToken;
+    return t;
+  }
+
+  function clearTurnstile(): void {
+    turnstileToken = "";
+    resetTurnstile(turnstileWidget);
   }
 
   async function api(path: string, init?: RequestInit): Promise<Record<string, unknown>> {
@@ -331,6 +367,8 @@ export function mountLogin(): void {
           githubOAuth: Boolean(p.githubOAuth),
           google: Boolean(p.google),
           mail: p.mail !== false,
+          turnstile: Boolean(p.turnstile),
+          turnstileSiteKey: typeof p.turnstileSiteKey === "string" ? p.turnstileSiteKey : "",
         };
       }
     } catch {
@@ -363,13 +401,14 @@ export function mountLogin(): void {
       busy = true;
       void api("/api/auth", {
         method: "POST",
-        body: JSON.stringify({ action: "verify", email: draft.email, code: draft.code }),
+        body: JSON.stringify({ action: "verify", email: draft.email, code: draft.code, turnstileToken: takeTurnstileToken() }),
       })
         .then(async () => {
           await afterLogin(next);
         })
         .catch((err: unknown) => {
           setNotice(err instanceof Error ? err.message : "登录失败");
+          clearTurnstile();
         })
         .finally(() => {
           busy = false;
@@ -382,9 +421,10 @@ export function mountLogin(): void {
       const data = new FormData(form);
       draft.account = String(data.get("account") || "").trim();
       draft.password = String(data.get("password") || "");
-      const body = draft.account.includes("@")
+      const base = draft.account.includes("@")
         ? { action: "login", email: draft.account, password: draft.password }
         : { action: "login", name: draft.account, password: draft.password };
+      const body = { ...base, turnstileToken: takeTurnstileToken() };
       busy = true;
       void api("/api/auth", { method: "POST", body: JSON.stringify(body) })
         .then(async () => {
@@ -392,6 +432,7 @@ export function mountLogin(): void {
         })
         .catch((err: unknown) => {
           setNotice(err instanceof Error ? err.message : "登录失败");
+          clearTurnstile();
         })
         .finally(() => {
           busy = false;
@@ -489,7 +530,7 @@ export function mountLogin(): void {
       sending = true;
       setNotice("");
       render();
-      void api("/api/auth", { method: "POST", body: JSON.stringify({ action: "send-code", email }) })
+      void api("/api/auth", { method: "POST", body: JSON.stringify({ action: "send-code", email, turnstileToken: takeTurnstileToken() }) })
         .then((res) => {
           const msg = typeof res.message === "string" ? res.message : "验证码已发到邮箱。";
           if (res.pendingVerify) {
@@ -502,6 +543,7 @@ export function mountLogin(): void {
         })
         .catch((err: unknown) => {
           setNotice(err instanceof Error ? err.message : "验证码没发出去");
+          clearTurnstile();
         })
         .finally(() => {
           sending = false;

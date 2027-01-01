@@ -19,9 +19,9 @@
 | 方法 | 请求 | 说明 |
 | --- | --- | --- |
 | GET | `/api/auth` | `{ ok, user, account: { email, provider, hasPassword }, providers: { github, githubOAuth, google, mail } }`；`user` 带 `owner`（是不是博主本人） |
-| POST | `{ action: "send-code", email }` | 发 6 位验证码；`exists` 告诉前端这个邮箱是否已注册；`pendingVerify` 表示 Cloudflare 免费版要先验证收件地址 |
-| POST | `{ action: "verify", email, code }` | **邮箱注册已停用**：只给注册过的邮箱验证码登录；没注册的邮箱返回 404「去用 GitHub 登录一次，会自动建号」 |
-| POST | `{ action: "login", email? \| name?, password }` | 密码登录 |
+| POST | `{ action: "send-code", email, turnstileToken }` | 发 6 位验证码（带人机验证 token）；`exists` 告诉前端这个邮箱是否已注册；`pendingVerify` 表示 Cloudflare 免费版要先验证收件地址 |
+| POST | `{ action: "verify", email, code, turnstileToken }` | **邮箱注册已停用**：只给注册过的邮箱验证码登录；没注册的邮箱返回 404「去用 GitHub 登录一次，会自动建号」 |
+| POST | `{ action: "login", email? \| name?, password, turnstileToken }` | 密码登录（带人机验证 token） |
 | POST | `{ action: "bind-email", email, code }` | 登录后绑定 / 换绑邮箱（验证码同 `send-code`） |
 | POST | `{ action: "set-password", password, oldPassword? }` | 登录后设置 / 修改密码；原来有密码必须先给 `oldPassword` |
 | POST | `{ action: "logout" }` | 退出并清 Cookie |
@@ -63,6 +63,18 @@
 - ⚠️ **dpdns.org 在 Spamhaus DBL 里，Cloudflare Email Sending 会拒发**（2026-12 实测）：发信接口照样回 `queued`，但投递失败，GraphQL `emailSendingAdaptiveGroups` 里 `status: deliveryFailed`、`errorCause: block_dbl_spamhaus`（`dpdns.org` / `mydesktop2026.dpdns.org` 的 DBL 查询返回 `127.0.1.4` phish、`127.0.1.6` botnet C&C；子域同样命中）。要真发出去：配 `RESEND_API_KEY` 走 Resend（免费 3000 封/月，需在 Resend 验证发信域名——在 Cloudflare DNS 里加它的 SPF/DKIM 记录），或先用 GitHub 设备码登录兜底。
 - 验证码邮件：`拾遗笺 · 邮箱验证码 xxxxxx`，10 分钟有效。
 
+## 人机验证（Cloudflare Turnstile，2027-01-01）
+
+- 文件：服务端 `functions/api/_turnstile.ts`（`turnstileEnabled()` / `turnstileSiteKey()` / `verifyTurnstile(request, env, token, expectedAction)`），前端 `src/lib/turnstile.ts`（`mountTurnstile()` / `resetTurnstile()` / `loadTurnstile()`）。
+- 开关：`TURNSTILE_SECRET_KEY` 配了才启（`/api/auth` 的 `providers.turnstile` 会变成 `true`，同时把 `turnstileSiteKey` 给前端）；**没配就全放行**，本地 dev 和旧部署都不受影响。
+- 需要验的地方：
+  - 评论 / 留言：`POST /api/comments` 带 `turnstileToken`（action 固定 `comment`），管理员也不豁免；
+  - 登录：`verify`（邮箱验证码）、`login`（密码）带 `turnstileToken`（action `login`）；`send-code` 也验（同一个 action）。
+  - 失败回 403：没带 token → 「先完成人机验证再继续」；siteverify 没过 → 「人机验证没通过，再试一次」；token 过期 → 「人机验证过期了，再试一次」。
+- 前端：登录页的两个 tab（验证码 / 密码）和评论表单里各有一个 `data-turnstile` 容器，`mountTurnstile()` 会在重绘后把 widget 挂回去；提交失败 / 过期时 `resetTurnstile()` 刷新的。
+- 实测（2027-01-01，真机 Edge）：登录页和评论区都能弹出绿色的「成功！」，发出评论成功；不带 token 的 `POST /api/auth` / `POST /api/comments` 回 403。
+- Cloudflare 侧：widget 名叫 `shiyijian-blog`，domains 三个（2026 / 2025 / admin 子域），mode=managed；site key `0x4AAAAAAHL_rTtrMeAtB9FO`（`wrangler.toml` 的 `TURNSTILE_SITE_KEY`），secret 已 `wrangler pages secret put TURNSTILE_SECRET_KEY --project-name 1`。
+
 ## 跨域名登录同步（mydesktop2025 ↔ mydesktop2026）
 
 - 同项目两个域名各自有 cookie；登录成功后前端 `src/lib/login.ts` 的 `syncOtherDomain()` 会：
@@ -78,4 +90,5 @@
 
 - vars：`SITE_URL`、`ADMIN_HOST`、`ADMIN_NAME`、`ADMIN_EMAIL`、`ADMIN_GITHUB`、`CF_ACCOUNT_ID`、`MAIL_FROM`、`GITHUB_CLIENT_ID`
 - secrets：`CLOUDFLARE_API_TOKEN`（发信）、`GITHUB_CLIENT_SECRET`（配了 GitHub 登录就走 OAuth 授权码跳转，不配退回设备码）、可选 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`、可选 `RESEND_API_KEY`
+- Cloudflare Turnstile（2027-01-01）：vars 里 `TURNSTILE_SITE_KEY`（公开），Pages secret 里 `TURNSTILE_SECRET_KEY`（服务端 siteverify）；**没配 secret 就自动关掉验证**（本地 dev 不受影响）
 - 设置 secret：`printf '%s' "$VALUE" | npx wrangler pages secret put NAME --project-name 1`

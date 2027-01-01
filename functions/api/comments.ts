@@ -5,6 +5,7 @@
  * DELETE ?id=123            → { ok }
  */
 import { currentUser, isOwnerName, json, jsonError, readJson, type CommentEnv } from "./_utils";
+import { verifyTurnstile } from "./_turnstile";
 
 interface Ctx {
   request: Request;
@@ -72,6 +73,10 @@ export async function onRequestPost(context: Ctx): Promise<Response> {
   if (!SLUG_RE.test(slug)) return jsonError("文章不对");
   if (content.length < MIN_CHARS) return jsonError("至少写 2 个字");
   if (content.length > MAX_CHARS) return jsonError(`最多 ${MAX_CHARS} 个字`);
+
+  // 人机验证：配了 TURNSTILE_SECRET_KEY 才要求（管理员也一视同仁，不给自己留后门）
+  const turnstile = await verifyTurnstile(request, env, body.turnstileToken, "comment");
+  if (!turnstile.ok) return jsonError(turnstile.error || "人机验证没通过", 403);
 
   let parentId: number | null = null;
   const rawParent = Number(body.parentId);

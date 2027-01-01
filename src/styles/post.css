@@ -416,3 +416,6 @@
   color: var(--text-3);
 }
 .post__sign strong { color: var(--text-2); font-weight: 500; }
+
+/* Cloudflare Turnstile 容器（评论表单里） */
+.comments__ts { min-height: 65px; display: flex; justify-content: flex-start; }

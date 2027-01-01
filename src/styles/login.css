@@ -143,3 +143,6 @@
   font-variant-numeric: tabular-nums;
 }
 .login__gh-hint { color: var(--text-3); font-size: var(--fs-caption); }
+
+/* Cloudflare Turnstile 容器：widget 固定约 300×65，宽度不够时居中 */
+.login__ts { min-height: 65px; display: flex; justify-content: center; }
