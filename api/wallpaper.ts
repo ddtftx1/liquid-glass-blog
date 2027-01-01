@@ -15,7 +15,7 @@
 
 export const config = { runtime: "nodejs20.x" };
 
-const ALLOWED_SOURCES = new Set(["wallhaven", "nekos", "waifu", "unsplash", "bing", "picsum"]);
+const ALLOWED_SOURCES = new Set(["wallhaven", "nekos", "nekosapi", "alcy", "waifu", "unsplash", "bing", "picsum"]);
 const ORIENTATIONS = new Set(["landscape", "portrait", "any"]);
 const FAIL_FALLBACK = "/wallpapers/default-01.svg";
 
@@ -24,6 +24,8 @@ const IMG_HOSTS = new Set([
   "w.wallhaven.cc",
   "th.wallhaven.cc",
   "nekos.best",
+  "cdn.nekosapi.com",
+  "t.alcy.cc",
   "cdn.waifu.pics",
   "api.waifu.pics",
   "images.unsplash.com",
@@ -376,6 +378,110 @@ async function loadWallhaven(
   return items;
 }
 
+/* ── provider: nekosapi（nekosapi.com v4，只要 rating=safe，再按标签列黑名单复核） ── */
+/** nekosapi 的 safe 里仍混着擦边（bikini / exposed_girl_breasts 等）；看见这些标签就直接丢 */
+const NEKOSAPI_BLOCK = new Set([
+  "bikini",
+  "swimsuit",
+  "lingerie",
+  "panties",
+  "underwear",
+  "bra",
+  "cleavage",
+  "exposed_girl_breasts",
+  "large_breasts",
+  "huge_breasts",
+  "breasts",
+  "nipples",
+  "nude",
+  "topless",
+  "see_through",
+  "wet_clothes",
+  "bondage",
+  "ass",
+  "thighhighs", // 擦边概率高的着装类也先避一下
+]);
+
+async function loadNekosapi(
+  _tag: string | undefined,
+  orientation: string,
+  opts: FetchOpts,
+): Promise<WallpaperItem[]> {
+  // v4 的 images/random 一次最多 50 张（都带 rating）；要横图 / 竖图只能本地按尺寸筛，所以一次多取点
+  const data = (await fetchJson(
+    "https://api.nekosapi.com/v4/images/random?rating=safe&limit=50",
+    {},
+    { attempts: 1, timeout: 6000, ...opts },
+  )) as unknown;
+
+  const rows = Array.isArray(data) ? (data as Array<Record<string, unknown>>) : [];
+  const items: WallpaperItem[] = [];
+  for (const row of rows) {
+    if (String(row.rating || "") !== "safe") continue;
+    const tags = Array.isArray(row.tags) ? (row.tags as unknown[]).map((t) => String(t).toLowerCase()) : [];
+    if (tags.some((t) => NEKOSAPI_BLOCK.has(t))) continue;
+    const url = typeof row.url === "string" ? row.url : "";
+    if (!isAllowedUrl(url)) continue;
+    items.push({
+      url,
+      thumb: url,
+      id: typeof row.id === "number" || typeof row.id === "string" ? String(row.id) : url.split("/").pop(),
+      credit: {
+        author: typeof row.artist_name === "string" ? row.artist_name : undefined,
+        link: typeof row.source_url === "string" ? row.source_url : undefined,
+        license: "nekosapi",
+      },
+    });
+  }
+  if (!items.length) throw new Error("upstream_failed");
+  // 不知道尺寸时 matchesOrientation 会放行（“不知道就不排除”），但新源要保证真的能出对方向：宁可少不能全竖
+  return items.filter((item) => matchesOrientation(item, orientation));
+}
+
+/* ── provider: alcy（t.alcy.cc 随机二次元图：pc 横图 / mp 竖图） ── */
+async function loadAlcy(
+  _tag: string | undefined,
+  orientation: string,
+  opts: FetchOpts,
+): Promise<WallpaperItem[]> {
+  // pc：横图集合（1920–3840 宽）；mp：竖图集合（手机壁纸）
+  const p = orientation === "portrait" ? "mp" : "pc";
+  // 并发拉 6 次，每个 302 到 /pic/… 下的 webp（同域名，手动跟一跳）
+  const results = await Promise.allSettled(
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(async () => {
+      // 这个接口 302 到同域名下的 /pic/…webp；Workers 里 redirect:"manual" 的 location 读不到，
+      // 所以让它自己跟，回来再验最终 URL 还在白名单里（防跳到别处）
+      const res = await fetch(`https://t.alcy.cc/${p}`, {
+        redirect: "follow",
+        signal: AbortSignal.timeout(Math.min(opts.timeout ?? UPSTREAM_TIMEOUT, 8000)),
+        headers: { accept: "image/webp,image/jpeg,image/*", "user-agent": "liquid-glass-blog/0.2" },
+      });
+      const finalUrl = res.url || "";
+      if (!finalUrl || !isAllowedUrl(finalUrl)) throw new Error("host_not_allowed");
+      const type = res.headers.get("content-type") || "";
+      if (!type.startsWith("image/")) throw new Error("not_image");
+      if (res.body && typeof res.body.cancel === "function") void res.body.cancel();
+      return finalUrl;
+    }),
+  );
+  const seen = new Set<string>();
+  const items: WallpaperItem[] = [];
+  for (const r of results) {
+    if (r.status !== "fulfilled") continue;
+    const url = r.value;
+    if (seen.has(url)) continue;
+    seen.add(url);
+    items.push({
+      url,
+      thumb: url,
+      id: url.split("/").pop(),
+      credit: { author: "alcy.cc", license: "二次元壁纸" },
+    });
+  }
+  if (!items.length) throw new Error("upstream_failed");
+  return items;
+}
+
 /* ── provider: waifu.pics（只允许 /sfw/ 路径） ── */
 const WAIFU_CATEGORIES = new Set(["waifu", "neko", "shinobu", "landscape"]);
 
@@ -478,6 +584,10 @@ function loadPool(
       return loadNekos(tag, orientation, opts);
     case "waifu":
       return loadWaifu(tag, orientation, opts);
+    case "nekosapi":
+      return loadNekosapi(tag, orientation, opts);
+    case "alcy":
+      return loadAlcy(tag, orientation, opts);
     case "unsplash":
       return loadUnsplash(tag, orientation, opts);
     case "wallhaven":
@@ -488,7 +598,7 @@ function loadPool(
 
 /** random 的候选集：只留能出当前方向的源，Unsplash 还要有 key */
 function randomCandidates(orientation: string): string[] {
-  const all = ["bing", "picsum", "wallhaven", "nekos"];
+  const all = ["bing", "picsum", "wallhaven", "nekos", "nekosapi", "alcy"];
   if (env("UNSPLASH_ACCESS_KEY")) all.push("unsplash");
   return all.filter((source) => supportsOrientation(source, orientation));
 }
@@ -502,19 +612,23 @@ function shuffle<T>(list: T[]): T[] {
   return copy;
 }
 
-/** 取某个源的一批候选 → 出口复核（域名白名单 + purity）→ 随机挑一张 */
+/** 取某个源的一批候选 → 出口复核（域名白名单 + purity）→ 随机挑一张；exclude 里的 id 尽量不挑 */
 async function pickFromSource(
   source: string,
   tag: string | undefined,
   orientation: string,
   opts: FetchOpts,
+  exclude: Set<string> = new Set(),
 ): Promise<WallpaperItem> {
   const items = await getPool(`${source}:${tag || ""}:${orientation}`, () =>
     loadPool(source, tag, orientation, opts),
   );
   const usable = items.filter((item) => isAllowedUrl(item.url) && (!item.purity || item.purity === "sfw"));
   if (!usable.length) throw new Error("no_orientation_match");
-  return usable[Math.floor(Math.random() * usable.length)];
+  // 排除最近看过的：先在「没看过」的里挑，全看过了才退回全部
+  const fresh = exclude.size ? usable.filter((item) => !exclude.has(item.id || item.url)) : usable;
+  const pool = fresh.length ? fresh : usable;
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 function okResponse(source: string, provider: string, pick: WallpaperItem): Response {
@@ -595,7 +709,7 @@ async function handleWallpaper(req: Request): Promise<Response> {
   // ── 元信息模式：GET /api/wallpaper?meta=1
   // 告诉前端「这台服务器上哪些源现在真的能用」（如 unsplash 没配 key 就不列出来）
   if (url.searchParams.get("meta")) {
-    const available = ["local", "bing", "picsum", "nekos", "wallhaven"];
+    const available = ["local", "bing", "picsum", "nekos", "nekosapi", "alcy", "wallhaven"];
     if (env("UNSPLASH_ACCESS_KEY")) available.push("unsplash");
     return json(
       { ok: true, sources: available },
@@ -629,6 +743,14 @@ async function handleWallpaper(req: Request): Promise<Response> {
   const tag = (url.searchParams.get("tag") || "").trim().slice(0, 40) || undefined;
   const orientationRaw = url.searchParams.get("orientation") || "landscape";
   const orientation = ORIENTATIONS.has(orientationRaw) ? orientationRaw : "landscape";
+  // 最近看过的 id（逗号分隔，最多 12 个）：源里还有别的就尽量不重复
+  const exclude = new Set(
+    (url.searchParams.get("exclude") || "")
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .slice(0, 12),
+  );
 
   try {
     if (isRandom) {
@@ -640,7 +762,7 @@ async function handleWallpaper(req: Request): Promise<Response> {
       for (const candidate of candidates) {
         if (Date.now() - started > RANDOM_BUDGET) break;
         try {
-          const pick = await pickFromSource(candidate, tag, orientation, { attempts: 1, timeout: 4000 });
+          const pick = await pickFromSource(candidate, tag, orientation, { attempts: 1, timeout: 4000 }, exclude);
           return okResponse("random", candidate, pick);
         } catch (err) {
           lastError = err instanceof Error ? err.message : "upstream_failed";
@@ -649,7 +771,7 @@ async function handleWallpaper(req: Request): Promise<Response> {
       throw new Error(lastError);
     }
 
-    const pick = await pickFromSource(source, tag, orientation, {});
+    const pick = await pickFromSource(source, tag, orientation, {}, exclude);
     return okResponse(source, source, pick);
   } catch (err) {
     const message = err instanceof Error ? err.message : "upstream_failed";

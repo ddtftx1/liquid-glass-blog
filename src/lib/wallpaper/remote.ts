@@ -25,6 +25,7 @@ export function createRemoteAdapter(source: string): WallpaperAdapter {
       const q = new URLSearchParams({ source, sfw: "1" });
       if (query.tag) q.set("tag", query.tag);
       if (query.orientation && query.orientation !== "any") q.set("orientation", query.orientation);
+      if (query.exclude && query.exclude.length) q.set("exclude", query.exclude.slice(0, 12).join(","));
 
       const ctrl = new AbortController();
       const timer = window.setTimeout(() => ctrl.abort(), 10000);

@@ -8,6 +8,8 @@ import type { WallpaperOrientation } from "../../data/site";
 const STORE_KEY = "wp";
 const SHOWN_KEY = "wp:shown";
 const LAST_ID_KEY = "wp:last-id";
+/** 最近看过的几张（最多 12 个 id）：换一张时优先避开 */
+const RECENT_KEY = "wp:recent";
 
 export type { WallpaperOrientation };
 
@@ -121,7 +123,12 @@ function persist(state: WallpaperState): void {
   try {
     sessionStorage.setItem(SHOWN_KEY, state.url);
     const key = state.id || state.url;
-    if (key) sessionStorage.setItem(LAST_ID_KEY, key);
+    if (key) {
+      sessionStorage.setItem(LAST_ID_KEY, key);
+      const recent = recentIds().filter((x) => x !== key);
+      recent.unshift(key);
+      sessionStorage.setItem(RECENT_KEY, JSON.stringify(recent.slice(0, 12)));
+    }
   } catch {
     /* 同上 */
   }
@@ -163,6 +170,18 @@ function lastId(): string | null {
   }
 }
 
+function recentIds(): string[] {
+  try {
+    const raw = sessionStorage.getItem(RECENT_KEY);
+    const list = raw ? (JSON.parse(raw) as unknown) : [];
+    if (Array.isArray(list)) return list.filter((x): x is string => typeof x === "string");
+  } catch {
+    /* 坏了就当没有 */
+  }
+  const last = lastId();
+  return last ? [last] : [];
+}
+
 /** 预加载；直连失败（被墙 / 防盗链 / WebView 拦截）就退到同源图片代理 */
 async function preloadOrProxy(url: string): Promise<string> {
   try {
@@ -182,13 +201,14 @@ async function loadDistinct(
   orientation: WallpaperOrientation,
   tag?: string,
 ): Promise<Wallpaper> {
-  const last = lastId();
-  let wp = await adapter.load({ tag, orientation });
-  if (!last || (wp.id || wp.url) !== last) return wp;
+  const recent = recentIds();
+  let wp = await adapter.load({ tag, orientation, exclude: recent });
+  // 服务端会尽量避开 exclude；但本地源 / 老源可能不认，回来还是看过的就再要 1 次
+  if (!recent.includes(wp.id || wp.url)) return wp;
 
   try {
-    const again = await adapter.load({ tag, orientation });
-    if ((again.id || again.url) !== last) wp = again;
+    const again = await adapter.load({ tag, orientation, exclude: recent });
+    if (!recent.includes(again.id || again.url)) wp = again;
   } catch {
     /* 第二次失败就用第一张 */
   }

@@ -2,7 +2,7 @@
 
 ## 0. 现状（v0.3 已实现）
 
-- 源：`local`（本地 SVG）、`bing`（必应每日，横 1920×1080 / 竖 1080×1920）、`picsum`（Lorem Picsum）、`nekos`（仅竖图）、`wallhaven`（SFW）、`unsplash`（需 key）；`random` 保留为服务端随机。
+- 源：`local`（本地 SVG）、`bing`（必应每日，横 1920×1080 / 竖 1080×1920）、`picsum`（Lorem Picsum）、`nekos`（仅竖图）、`nekosapi`、`alcy`、`wallhaven`（SFW）、`unsplash`（需 key）；`random` 保留为服务端随机。**二次元三个源**（2027-01-01 加）：`nekos`（nekos.best，竖）、`nekosapi`（nekosapi.com v4 `rating=safe` + 标签黑名单复核）、`alcy`（t.alcy.cc 随机，横=pc / 竖=mp）
 - 方向：`landscape | portrait | any`。源可在 `src/data/site.ts` 里声明 `orientations`（如 nekos 只有 `portrait`），不兼容时 UI 标灰并在勾选时自动切方向。
 - 多选：`localStorage.wp` 存 `{ sources: string[], orientation, url, ... }`；点「换一张」时对勾选的远程源**随机洗牌后依次尝试**（不做并行竞速，否则快的源永远赢）。
 - 图片代理：`GET /api/wallpaper?img=<url>`，白名单域名、`cache-control: public, s-maxage=86400`。浏览器直连失败时前端自动退到它。**重定向手动跟（≤4 跳），每一跳都重新过 `isAllowedUrl()`**——`picsum.photos` → `fastly.picsum.photos` 的 302 正常走，跳到白名单外直接 `redirect_not_allowed`（2026-12-31 加，防开放代理）
@@ -21,6 +21,13 @@
 - 自动换用 `setInterval`：页面不可见时跳过、纯渐变模式跳过；间隔改了会重挂定时器。
 - 弹层里的滑杆 / 开关由 `wallpaper-ui.ts` 动态插入（不用每个 html 复制一份 DOM）；「恢复默认效果」一键清回默认值。
 - 纯渐变时底色仍取 `--wp-color`（当前壁纸主色，来自服务端返回的 `color`），浅色主题单独用纸白渐变。
+
+## 0.1b 纪念日黑白 + 提示（2027-01-01 加）
+
+- `public/theme-boot.js` 末尾：一张 `MEMORIAL` 日期表（月-日 → 标题 + 一句话）：05-12 汶川、07-07 七七、09-03 抗战胜利、09-18 九一八、09-30 烈士纪念日、10-25 抗美援朝、12-13 国家公祭日（要加减改这张表就行）。
+- 命中当天：给 `<html>` 挂 `memorial-gray`（`src/styles/base.css` 里 `html.memorial-gray { filter: grayscale(1); }`）→ 整站变黑白；**`<html>` 上的 filter 按规范不会生成 fixed 包含块**，导航 / dock / 浮层位置不受影响（实测 390 宽：加分时前后滚动，nav 始终 top:20）。
+- 右下角 `.memorial-note`（玻璃底 + 左侧一条 accent 细线，定义在 `base.css`）：标题「今天是 xxx」+ 一句话；× 关掉后 `sessionStorage["memorial-note-closed"]=1` 当次会话不再弹；手机端贴底 16px（没有 dock）。
+- 只在 theme-boot.js 里做，所以 14 个页面（包括 admin / login）都会生效，不依赖页面脚本。
 
 ## 1. 结构总览：两层 adapter
 
@@ -53,7 +60,8 @@ GET /api/wallpaper?source=wallhaven&tag=anime&sfw=1
 
 | 参数 | 必填 | 说明 |
 | --- | --- | --- |
-| `source` | 否 | `wallhaven`（默认）\| `nekos` \| `waifu` \| `unsplash` \| `random`（在可用源里随机） |
+| `source` | 否 | `wallhaven`（默认）\| `nekos` \| `nekosapi` \| `alcy` \| `waifu` \| `unsplash` \| `random`（在可用源里随机） |
+| `exclude` | 否 | 最近看过的 id（逗号分隔，最多 12 个）：源里还有别的就尽量不重复（2027-01-01 加） |
 | `tag` | 否 | 主题/标签/关键词；不同 provider 映射方式不同（见 2.4） |
 | `sfw` | 否 | 默认 `1`。**`0` 一律被服务端拒绝并强制降级为 `1`**（硬性：不允许 NSFW 出口） |
 | `orientation` | 否 | `landscape`（默认，博客壁纸）\| `portrait` \| `any` |
@@ -93,6 +101,8 @@ GET /api/wallpaper?source=wallhaven&tag=anime&sfw=1
 | `wallhaven` | `https://wallhaven.cc/api/v1/search` | `q=<tag>`；`categories=110`（General+Anime），`purity=100` **写死**，`sorting=random`，`atleast=1920x1080`，`ratios=16x9` | `purity=100` 参数 + **响应里再校验 `purity === "sfw"`** | SFW 不需要 |
 | `nekos` | `https://nekos.best/api/v2/{category}?amount=8` | 映射：`anime`/`waifu`→`waifu`，`neko`→`neko`；默认 category `waifu` | 该 API 全站 SFW | 不需要 |
 | `waifu` | `https://api.waifu.pics/sfw/{category}` | 白名单 `["waifu","neko","shinobu","landscape"]` | **只允许 `/sfw/` 路径**（代码里拼 URL 时把 `sfw` 写死） | 不需要 |
+| `nekosapi` | `https://api.nekosapi.com/v4/images/random?rating=safe&limit=50` | 不用 tag；一次拿 50 张再按尺寸筛方向 | `rating=safe` + **标签黑名单复核**（bikini / exposed_girl_breasts / lingerie 等直接丢） | 不需要 |
+| `alcy` | `https://t.alcy.cc/pc`（横）/ `mp`（竖） | 不用 tag；每次 10 次并发，跟 302 到同域 `/pic/…` webp | 该站是二次元随机图，出口只认 `t.alcy.cc` 白名单 | 不需要 |
 | `unsplash` | `https://api.unsplash.com/search/photos` | `query=<tag>`，`orientation=landscape`，`per_page=8` | Unsplash 本身无 NSFW 分级，靠站内 content filter | **需要** `UNSPLASH_ACCESS_KEY`，`Authorization: Client-ID …` |
 
 > **实测可达性（2026-12-26，本机网络）**：

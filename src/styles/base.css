@@ -123,3 +123,52 @@ a:active { color: var(--accent); }
     scroll-behavior: auto !important;
   }
 }
+
+/* ── 纪念日：整站黑白（theme-boot.js 在首屏前就挂上 html.memorial-gray） ──
+   规范里根元素的 filter 不会生成 fixed 包含块 —— 导航 / dock / 浮层不会跑位。 */
+html.memorial-gray { filter: grayscale(1); }
+
+/* 右下角纪念日提示（和站点同一套玻璃语言；黑白下也是灰的） */
+.memorial-note {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(var(--bottom-dock) + var(--h-dock) + var(--s-4));
+  z-index: var(--z-toast);
+  max-width: min(320px, calc(100vw - 32px));
+  padding: var(--s-4) var(--s-8) var(--s-4) var(--s-5);
+  background: var(--glass-fallback-bg-strong);
+  border: 1px solid var(--glass-border);
+  border-left: 2px solid var(--accent);
+  border-radius: var(--r-input);
+  box-shadow: var(--glass-shadow);
+  color: var(--text-1);
+  line-height: 1.7;
+}
+.memorial-note__title { margin: 0; font-family: var(--font-serif); font-size: var(--fs-small); letter-spacing: 0.02em; }
+.memorial-note__line {
+  margin: 4px 0 0;
+  font-size: var(--fs-caption);
+  letter-spacing: var(--tracking-wide);
+  color: var(--text-2);
+}
+.memorial-note__close {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-3);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.memorial-note__close:hover { color: var(--text-1); }
+@media (max-width: 767px) {
+  /* 手机没有 dock；贴右下角但避开屏幕边缘 */
+  .memorial-note { bottom: max(16px, env(safe-area-inset-bottom)); }
+}

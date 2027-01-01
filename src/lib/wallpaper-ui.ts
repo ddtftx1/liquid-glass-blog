@@ -257,7 +257,7 @@ export function initWallpaperUi(): void {
       input.checked = key === orientation;
     }
     if (allBtn) {
-      const all = allSourceIds(orientation).slice(0, 6);
+      const all = allSourceIds(orientation);
       allBtn.setAttribute("aria-pressed", all.every((id) => selected.includes(id)) ? "true" : "false");
     }
   }
@@ -267,23 +267,41 @@ export function initWallpaperUi(): void {
     return `${names || "远程源"} 这会儿取不到图，先用本地图顶上了。`;
   }
 
-  async function run(task: () => Promise<WallpaperState | null>, okExtra?: (state: WallpaperState) => string): Promise<void> {
-    if (busy) return;
+  /** 忙的时候又点了一次「换一张」：记一笔，等当前这次落地后再补一次 */
+  let queuedNext = false;
+
+  async function run(
+    task: () => Promise<WallpaperState | null>,
+    okExtra?: (state: WallpaperState) => string,
+    opts: { queue?: boolean } = {},
+  ): Promise<boolean> {
+    if (busy) {
+      if (opts.queue) queuedNext = true;
+      return false;
+    }
     setBusy(true);
     setStatus("正在换壁纸…");
+    let changed = false;
     try {
       const state = await task();
       if (!state) {
         setStatus("没换成功，先留着上一张。");
       } else if (state.provider === "local" && !state.sources.includes("local")) {
         setStatus(fallbackText(state));
+        changed = true;
       } else {
         setStatus(okExtra ? okExtra(state) : "");
+        changed = true;
       }
     } finally {
       setBusy(false);
       updatePressed(currentWallpaper());
+      if (queuedNext) {
+        queuedNext = false;
+        void run(() => refreshWallpaper(), undefined, { queue: true });
+      }
     }
+    return changed;
   }
 
   async function toggleSource(id: string): Promise<void> {
@@ -323,7 +341,7 @@ export function initWallpaperUi(): void {
   }
 
   async function next(): Promise<void> {
-    await run(() => refreshWallpaper());
+    await run(() => refreshWallpaper(), undefined, { queue: true });
   }
 
   /* ── 只看壁纸：全屏查看器 ── */
@@ -386,15 +404,17 @@ export function initWallpaperUi(): void {
       showViewerState(history[historyIndex]);
     }
   });
+  function pushHistory(state: WallpaperState): void {
+    const cur = history[historyIndex];
+    if (cur && (cur.id || cur.url) === (state.id || state.url)) return;
+    history = history.slice(0, historyIndex + 1);
+    history.push(state);
+    historyIndex = history.length - 1;
+  }
+
   viewer.querySelector("[data-wp-viewer-next]")?.addEventListener("click", () => {
-    void run(async () => refreshWallpaper()).then(() => {
-      const cur = currentWallpaper();
-      if (!cur) return;
-      history = history.slice(0, historyIndex + 1);
-      history.push(cur);
-      historyIndex = history.length - 1;
-      showViewerState(cur);
-    });
+    // 新图到了会通过 onWallpaperChange 自动进历史；这里只管发起
+    void run(() => refreshWallpaper(), undefined, { queue: true });
   });
   viewer.querySelector("[data-wp-viewer-download]")?.addEventListener("click", () => {
     const cur = history[historyIndex];
@@ -461,6 +481,10 @@ export function initWallpaperUi(): void {
   onWallpaperChange((state) => {
     updatePressed(state);
     updateCredit(state);
+    if (!viewer.hidden) {
+      pushHistory(state);
+      showViewerState(state);
+    }
   });
   updatePressed(currentWallpaper());
   updateCredit(currentWallpaper());

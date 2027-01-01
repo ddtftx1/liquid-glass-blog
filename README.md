@@ -23,7 +23,8 @@
 - **字体自托管**：Noto Serif / Sans SC 子集（`public/fonts/*.woff2`，约 0.6 MB + 0.8 MB），不依赖外网字体 CDN；缺字回退系统字体，文章用字变多时 `npm run fonts` 重新裁
 - **订阅 / SEO**：构建时生成 `feed.xml`（RSS 2.0）、`sitemap.xml`、`robots.txt`（绝对地址由 `SITE_URL` 决定）
 - **文章**：`content/posts/*.md`（front-matter + Markdown），构建期渲染为 `src/generated/posts.json`，运行时零 markdown 依赖
-- **壁纸**：**多选提供商**（本地 / 必应每日 / 摄影随机 / 二次元 / Wallhaven / Unsplash）+ **横屏 · 竖屏 · 任意**方向，勾选多个时每次随机挑一个；设置面板是从右侧滑出的抽屉（参考 moyingyilang 的外观设置：来源复选行、方向单选、模糊 / 压暗滑杆、缓慢缩放 / 纯渐变开关、自动换间隔下拉，底部「换一张壁纸 / 只看壁纸 / 恢复默认」）；「只看壁纸」是全屏查看器，带上一张 / 下一张 / 下载 / 关闭（偏好存 `localStorage.wp:prefs`）。后端 `api/wallpaper.ts` 统一超时/缓存/SFW 过滤，浏览器直连不了图时自动走同源图片代理
+- **壁纸**：**多选提供商**（本地 / 必应每日 / 摄影随机 / 二次元 ×3（nekos、nekosapi、alcy）/ Wallhaven / Unsplash）+ **横屏 · 竖屏 · 任意**方向，勾选多个时每次随机挑一个；设置面板是从右侧滑出的抽屉（参考 moyingyilang 的外观设置：来源复选行、方向单选、模糊 / 压暗滑杆、缓慢缩放 / 纯渐变开关、自动换间隔下拉，底部「换一张壁纸 / 只看壁纸 / 恢复默认」）；「只看壁纸」是全屏查看器，带上一张 / 下一张 / 下载 / 关闭（偏好存 `localStorage.wp:prefs`）。后端 `api/wallpaper.ts` 统一超时/缓存/SFW 过滤，浏览器直连不了图时自动走同源图片代理；换一张会带上最近看过的 id（`exclude`）尽量不重复
+- **纪念日**：`public/theme-boot.js` 的 `MEMORIAL` 日期表（国家公祭日 12-13、九一八 09-18、七七、抗战胜利 09-03、烈士纪念日 09-30、汶川 05-12、抗美援朝 10-25）命中当天整站变黑白（`html.memorial-gray{filter:grayscale(1)}`）+ 右下角一行提示（× 可关，当次会话不再弹）
 - **Anti-PPT**：正文阅读宽 680–720px，行高 1.75，唯一彩色 `#C8A27A`，不用蓝紫渐变、不用 emoji、不做三列卡片
 
 ## 快速开始
